@@ -98,14 +98,14 @@ class AdminDashboardSnapshot {
 
     return AdminDashboardSnapshot(
       totalUsers: pick([
-        'accounts.total', 'totalUsers', 'users.total', 'userStats.total', 'total.users',
+        'totalUsers', 'users.total', 'userStats.total', 'total.users',
       ]),
       totalCandidates: pick([
-        'accounts.candidates', 'totalCandidates', 'users.candidates', 'users.candidate',
+        'totalCandidates', 'users.candidates', 'users.candidate',
         'usersByRole.candidate', 'usersByRole.candidates',
       ]),
       totalRecruiters: pick([
-        'accounts.recruiters', 'totalRecruiters', 'users.recruiters', 'users.recruiter',
+        'totalRecruiters', 'users.recruiters', 'users.recruiter',
         'usersByRole.recruiter', 'usersByRole.recruiters',
       ]),
       totalCompanies: pick([
@@ -186,5 +186,136 @@ class AdminDashboardApi {
     } on http.ClientException {
       throw const AdminDashboardException('Không kết nối được Backend.');
     }
+  }
+  /// Ưu tiên số liệu thống nhất từ API biểu đồ; không gọi API cũ nếu đủ.
+  /// Nếu backend chưa nâng cấp hoặc API biểu đồ lỗi, giữ tương thích API cũ.
+  Future<AdminDashboardSnapshot> getOverviewWithCharts(
+    Future<AdminDashboardCharts> chartsFuture,
+  ) async {
+    final AdminDashboardCharts charts;
+    try {
+      charts = await chartsFuture;
+    } catch (_) {
+      return getOverview();
+    }
+
+    final data = charts.overview;
+    if (data != null && data.totalUsers != null &&
+        data.totalCandidates != null && data.totalRecruiters != null &&
+        data.totalCompanies != null && data.totalJobs != null &&
+        data.publishedJobs != null && data.totalApplications != null &&
+        data.totalReports != null && data.pendingReports != null) {
+      return data;
+    }
+
+    // Tương thích với API biểu đồ ở bước 16D.7H chưa có overview.
+    AdminDashboardSnapshot? legacy;
+    try {
+      legacy = await getOverview();
+    } catch (_) {
+      // Các nhóm thống kê biểu đồ vẫn dùng được nếu API cũ bị lỗi.
+    }
+    int sum(Map<String, int> values) =>
+        values.values.fold<int>(0, (total, value) => total + value);
+
+    return AdminDashboardSnapshot(
+      totalUsers: sum(charts.accountsByRole),
+      totalCandidates: charts.accountsByRole['candidate'] ?? 0,
+      totalRecruiters: charts.accountsByRole['recruiter'] ?? 0,
+      totalCompanies: data?.totalCompanies ?? legacy?.totalCompanies,
+      totalJobs: sum(charts.jobsByStatus),
+      publishedJobs: charts.jobsByStatus['published'] ?? 0,
+      totalApplications: data?.totalApplications ?? legacy?.totalApplications,
+      totalReports: sum(charts.reportsByStatus),
+      pendingReports: charts.reportsByStatus['pending'] ?? 0,
+    );
+  }
+
+  Future<AdminDashboardCharts> getCharts() async {
+    try {
+      final response = await http.get(
+        ApiConfig.uri('/api/admin/dashboard/charts'),
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Accept': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 25));
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) {
+        throw const AdminDashboardException('Dữ liệu biểu đồ không hợp lệ.');
+      }
+      if (response.statusCode != 200 || decoded['success'] != true) {
+        throw AdminDashboardException(
+          decoded['message']?.toString() ?? 'Không tải được biểu đồ (HTTP ${response.statusCode}).',
+        );
+      }
+      final data = decoded['data'];
+      if (data is! Map) throw const FormatException('Thiếu dữ liệu biểu đồ');
+      return AdminDashboardCharts.fromJson(Map<String, dynamic>.from(data));
+    } on TimeoutException {
+      throw const AdminDashboardException('Tải biểu đồ quá thời gian.');
+    } on http.ClientException {
+      throw const AdminDashboardException('Không kết nối được Backend.');
+    } on FormatException {
+      throw const AdminDashboardException('API trả dữ liệu biểu đồ không hợp lệ.');
+    }
+  }
+}
+
+class AdminDashboardMonth {
+  final String month;
+  final int jobs;
+  final int applications;
+  const AdminDashboardMonth(this.month, this.jobs, this.applications);
+}
+
+class AdminDashboardCharts {
+  final Map<String, int> accountsByRole;
+  final Map<String, int> jobsByStatus;
+  final Map<String, int> reportsByStatus;
+  final List<AdminDashboardMonth> months;
+  final DateTime? generatedAt;
+  final AdminDashboardSnapshot? overview;
+
+  const AdminDashboardCharts({
+    required this.accountsByRole,
+    required this.jobsByStatus,
+    required this.reportsByStatus,
+    required this.months,
+    required this.generatedAt,
+    this.overview,
+  });
+
+  factory AdminDashboardCharts.fromJson(Map<String, dynamic> json) {
+    int count(dynamic raw) {
+      if (raw is int && raw >= 0) return raw;
+      throw const FormatException('Số liệu không hợp lệ');
+    }
+    Map<String, int> group(dynamic raw) {
+      if (raw is! Map) throw const FormatException('Thiếu nhóm thống kê');
+      return raw.map((key, value) => MapEntry(key.toString(), count(value)));
+    }
+    final rawMonths = json['months'];
+    if (rawMonths is! List || rawMonths.length != 6) {
+      throw const FormatException('Thiếu dữ liệu theo tháng');
+    }
+    final months = rawMonths.map((raw) {
+      if (raw is! Map || raw['month'] is! String ||
+          !RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(raw['month'] as String)) {
+        throw const FormatException('Tháng không hợp lệ');
+      }
+      return AdminDashboardMonth(raw['month'] as String, count(raw['jobs']), count(raw['applications']));
+    }).toList();
+    final rawOverview = json['overview'];
+    return AdminDashboardCharts(
+      overview: rawOverview is Map
+          ? AdminDashboardSnapshot.fromResponse(Map<String, dynamic>.from(rawOverview))
+          : null,
+      accountsByRole: group(json['accountsByRole']),
+      jobsByStatus: group(json['jobsByStatus']),
+      reportsByStatus: group(json['reportsByStatus']),
+      months: months,
+      generatedAt: DateTime.tryParse(json['generatedAt']?.toString() ?? ''),
+    );
   }
 }

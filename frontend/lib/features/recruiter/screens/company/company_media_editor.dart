@@ -7,8 +7,8 @@ import 'package:http/http.dart' as http;
 
 import '../../../../core/config/api_config.dart';
 
-/// Bổ sung upload ảnh mà không thay thế
-/// form thông tin công ty đang hoạt động.
+/// Quản lý logo và ảnh bìa của doanh nghiệp.
+/// Không thay thế form thông tin công ty hiện tại.
 class CompanyMediaEditor extends StatefulWidget {
   final String accessToken;
 
@@ -24,11 +24,20 @@ class CompanyMediaEditor extends StatefulWidget {
 
 class _CompanyMediaEditorState
     extends State<CompanyMediaEditor> {
+  static const _navy = Color(0xFF203653);
+  static const _blue = Color(0xFF548BD0);
+  static const _muted = Color(0xFF6A7C96);
+  static const _border = Color(0xFFE2EAF5);
+  static const _lightBlue = Color(0xFFEAF2FF);
+
   late Future<Map<String, dynamic>> _future;
 
   bool _uploading = false;
+
+  String? _uploadingKind;
   String? _error;
-  int _version = 0;
+
+  int _version = DateTime.now().millisecondsSinceEpoch;
 
   @override
   void initState() {
@@ -60,7 +69,8 @@ class _CompanyMediaEditorState
     if (response.statusCode != 200 ||
         json['success'] == false) {
       throw Exception(
-        json['message'] ?? 'Không tải được ảnh công ty.',
+        json['message'] ??
+            'Không tải được ảnh công ty.',
       );
     }
 
@@ -70,7 +80,39 @@ class _CompanyMediaEditorState
   }
 
   // ==================================================
-  // CHỌN VÀ TẢI ẢNH LÊN SERVER
+  // TẠO URL ẢNH
+  // ==================================================
+
+  String _mediaUrl(
+    String companyId,
+    String kind,
+  ) {
+    return ApiConfig.uri(
+      '/api/company-media/$companyId/$kind',
+    ).replace(
+      queryParameters: {
+        'v': '$_version',
+      },
+    ).toString();
+  }
+
+  // ==================================================
+  // TẢI LẠI HÌNH ẢNH
+  // ==================================================
+
+  void _reload() {
+    if (_uploading) return;
+
+    setState(() {
+      _error = null;
+      _version =
+          DateTime.now().millisecondsSinceEpoch;
+      _future = _getMine();
+    });
+  }
+
+  // ==================================================
+  // CHỌN ẢNH VÀ TẢI LÊN BACKEND
   // ==================================================
 
   Future<void> _pickAndUpload(String kind) async {
@@ -78,12 +120,11 @@ class _CompanyMediaEditorState
 
     setState(() {
       _uploading = true;
+      _uploadingKind = kind;
       _error = null;
     });
 
     try {
-      // Cú pháp file_picker 11.x.
-      // Không sử dụng FilePicker.platform nữa.
       final selected = await FilePicker.pickFiles(
         type: FileType.image,
         withData: true,
@@ -119,8 +160,9 @@ class _CompanyMediaEditorState
           mime.isEmpty) {
         setState(() {
           _error =
-              'Chỉ nhận PNG, JPG, WebP '
-              '(logo tối đa 2 MB, ảnh bìa tối đa 5 MB).';
+              'Chỉ nhận ảnh PNG, JPG hoặc WebP. '
+              'Logo tối đa 2 MB, '
+              'ảnh bìa tối đa 5 MB.';
         });
 
         return;
@@ -146,7 +188,8 @@ class _CompanyMediaEditorState
           result['success'] == false) {
         throw Exception(
           result is Map
-              ? result['message'] ?? 'Tải ảnh thất bại.'
+              ? result['message'] ??
+                  'Tải ảnh thất bại.'
               : 'Tải ảnh thất bại.',
         );
       }
@@ -154,7 +197,9 @@ class _CompanyMediaEditorState
       if (!mounted) return;
 
       setState(() {
-        _version++;
+        _version =
+            DateTime.now().millisecondsSinceEpoch;
+
         _future = _getMine();
       });
 
@@ -185,68 +230,476 @@ class _CompanyMediaEditorState
       if (mounted) {
         setState(() {
           _uploading = false;
+          _uploadingKind = null;
         });
       }
     }
   }
 
   // ==================================================
-  // HIỂN THỊ ẢNH XEM TRƯỚC
+  // HÌNH ẢNH MẶC ĐỊNH
   // ==================================================
 
-  Widget _preview({
-    required String url,
-    required double height,
-    required IconData placeholder,
-    required bool available,
+  Widget _placeholder({
+    required IconData icon,
+    required double size,
   }) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        color: const Color(0xFFEAF2FF),
-        height: height,
-        width: double.infinity,
-        child: available
-            ? Image.network(
-                '$url?v=$_version',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Icon(
-                    placeholder,
-                    size: 42,
-                    color: const Color(0xFF5884BD),
-                  );
-                },
-              )
-            : Icon(
-                placeholder,
-                size: 42,
-                color: const Color(0xFF5884BD),
-              ),
+    return Center(
+      child: Icon(
+        icon,
+        color: const Color(0xFF83A7D5),
+        size: size,
       ),
     );
   }
 
   // ==================================================
-  // GIAO DIỆN
+  // HIỂN THỊ ẢNH TỰ CĂN CHỈNH
+  // ==================================================
+
+  Widget _networkImage({
+    required String url,
+    required BoxFit fit,
+    required IconData placeholder,
+    double iconSize = 40,
+  }) {
+    if (url.trim().isEmpty) {
+      return _placeholder(
+        icon: placeholder,
+        size: iconSize,
+      );
+    }
+
+    return Image.network(
+      url,
+
+      width: double.infinity,
+      height: double.infinity,
+
+      // Giữ nguyên tỷ lệ ảnh.
+      fit: fit,
+
+      // Luôn căn giữa hình ảnh.
+      alignment: Alignment.center,
+
+      filterQuality: FilterQuality.medium,
+
+      loadingBuilder: (
+        context,
+        child,
+        loadingProgress,
+      ) {
+        if (loadingProgress == null) {
+          return child;
+        }
+
+        final total =
+            loadingProgress.expectedTotalBytes;
+
+        return Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: _blue,
+            value: total != null && total > 0
+                ? loadingProgress
+                        .cumulativeBytesLoaded /
+                    total
+                : null,
+          ),
+        );
+      },
+
+      errorBuilder: (
+        context,
+        error,
+        stackTrace,
+      ) {
+        return _placeholder(
+          icon: placeholder,
+          size: iconSize,
+        );
+      },
+    );
+  }
+
+  // ==================================================
+  // NÚT TẢI ẢNH
+  // ==================================================
+
+  Widget _uploadButton({
+    required String kind,
+    required String label,
+    required IconData icon,
+  }) {
+    final isCurrent =
+        _uploading && _uploadingKind == kind;
+
+    return OutlinedButton.icon(
+      onPressed: _uploading
+          ? null
+          : () => _pickAndUpload(kind),
+
+      icon: isCurrent
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+              ),
+            )
+          : Icon(icon, size: 19),
+
+      label: Text(
+        isCurrent ? 'Đang tải ảnh...' : label,
+      ),
+
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _blue,
+        padding: const EdgeInsets.symmetric(
+          horizontal: 17,
+          vertical: 13,
+        ),
+        side: const BorderSide(
+          color: Color(0xFFBED3EF),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+
+  // ==================================================
+  // ẢNH BÌA
+  // ==================================================
+
+  Widget _coverSection({
+    required String url,
+    required bool available,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Ảnh bìa công ty',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: _navy,
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+
+          child: AspectRatio(
+            // Tự căn kích thước theo chiều rộng.
+            aspectRatio: 16 / 6,
+
+            child: Container(
+              color: _lightBlue,
+
+              child: available
+                  ? _networkImage(
+                      url: url,
+
+                      // Phủ kín toàn bộ ảnh bìa.
+                      fit: BoxFit.cover,
+
+                      placeholder:
+                          Icons.landscape_outlined,
+
+                      iconSize: 46,
+                    )
+                  : _placeholder(
+                      icon: Icons.landscape_outlined,
+                      size: 46,
+                    ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment:
+              WrapCrossAlignment.center,
+
+          children: [
+            _uploadButton(
+              kind: 'cover',
+              label: available
+                  ? 'Đổi ảnh bìa'
+                  : 'Tải ảnh bìa',
+              icon: Icons.wallpaper_outlined,
+            ),
+
+            const Text(
+              'Khuyến nghị: 1600 × 600 px\n'
+              'JPG, PNG, WebP · Tối đa 5 MB',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 11,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ==================================================
+  // LOGO CÔNG TY
+  // ==================================================
+
+  Widget _logoSection({
+    required String url,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Logo công ty',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: _navy,
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        Row(
+          crossAxisAlignment:
+              CrossAxisAlignment.center,
+
+          children: [
+            // Logo luôn có khung vuông.
+            Container(
+              width: 108,
+              height: 108,
+
+              clipBehavior: Clip.antiAlias,
+
+              decoration: BoxDecoration(
+                color: Colors.white,
+
+                borderRadius:
+                    BorderRadius.circular(20),
+
+                border: Border.all(
+                  color: _border,
+                ),
+              ),
+
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+
+                child: _networkImage(
+                  url: url,
+
+                  // Hiển thị đầy đủ logo.
+                  fit: BoxFit.contain,
+
+                  placeholder:
+                      Icons.apartment_rounded,
+
+                  iconSize: 42,
+                ),
+              ),
+            ),
+
+            const SizedBox(width: 16),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+
+                children: [
+                  _uploadButton(
+                    kind: 'logo',
+                    label: url.isNotEmpty
+                        ? 'Đổi logo'
+                        : 'Tải logo',
+
+                    icon:
+                        Icons.add_photo_alternate_outlined,
+                  ),
+
+                  const SizedBox(height: 9),
+
+                  const Text(
+                    'Khuyến nghị: 400 × 400 px',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 11,
+                    ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  const Text(
+                    'JPG, PNG, WebP · Tối đa 2 MB',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ==================================================
+  // TIÊU ĐỀ
+  // ==================================================
+
+  Widget _header() {
+    return Row(
+      crossAxisAlignment:
+          CrossAxisAlignment.start,
+
+      children: [
+        Container(
+          width: 47,
+          height: 47,
+
+          decoration: BoxDecoration(
+            color: _lightBlue,
+            borderRadius:
+                BorderRadius.circular(14),
+          ),
+
+          child: const Icon(
+            Icons.photo_library_outlined,
+            color: _blue,
+            size: 25,
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        const Expanded(
+          child: Column(
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
+
+            children: [
+              Text(
+                'Bộ nhận diện doanh nghiệp',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: _navy,
+                ),
+              ),
+
+              SizedBox(height: 5),
+
+              Text(
+                'Hình ảnh giúp ứng viên nhận diện '
+                'và hiểu rõ hơn về doanh nghiệp.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _muted,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ==================================================
+  // THÔNG BÁO LỖI
+  // ==================================================
+
+  Widget _errorMessage(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEEEE),
+        borderRadius: BorderRadius.circular(12),
+      ),
+
+      child: Row(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+
+        children: [
+          const Icon(
+            Icons.error_outline,
+            color: Color(0xFFBC5964),
+          ),
+
+          const SizedBox(width: 10),
+
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFFBC5964),
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==================================================
+  // GIAO DIỆN CHÍNH
   // ==================================================
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
       future: _future,
+
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return Padding(
-            padding: const EdgeInsets.all(16),
-            child: snapshot.hasError
-                ? Text(
-                    'Không tải được ảnh công ty: '
-                    '${snapshot.error}',
-                  )
-                : const Center(
-                    child: CircularProgressIndicator(),
+          if (snapshot.hasError) {
+            return Column(
+              children: [
+                _errorMessage(
+                  'Không tải được ảnh công ty: '
+                  '${snapshot.error}',
+                ),
+
+                const SizedBox(height: 12),
+
+                OutlinedButton.icon(
+                  onPressed: _reload,
+                  icon: const Icon(
+                    Icons.refresh_rounded,
                   ),
+                  label: const Text('Thử lại'),
+                ),
+              ],
+            );
+          }
+
+          return const Padding(
+            padding: EdgeInsets.all(25),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
           );
         }
 
@@ -255,103 +708,55 @@ class _CompanyMediaEditorState
         final id =
             data['companyId']?.toString() ?? '';
 
-        final cover = ApiConfig.uri(
-          '/api/company-media/$id/cover',
-        ).toString();
+        final coverUrl = _mediaUrl(
+          id,
+          'cover',
+        );
 
-        final logo = ApiConfig.uri(
-          '/api/company-media/$id/logo',
-        ).toString();
+        final logoUrl = data['hasLogo'] == true
+            ? _mediaUrl(id, 'logo')
+            : data['logoUrl']?.toString() ?? '';
 
         return Column(
           crossAxisAlignment:
               CrossAxisAlignment.start,
+
           children: [
-            const Text(
-              'Bộ nhận diện doanh nghiệp',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF203653),
-              ),
-            ),
+            _header(),
 
-            const SizedBox(height: 7),
+            const SizedBox(height: 24),
 
-            const Text(
-              'Tải ảnh từ thiết bị. Hình ảnh sẽ xuất '
-              'hiện trên trang công ty của ứng viên.',
-              style: TextStyle(
-                fontSize: 13,
-                color: Color(0xFF6A7C96),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Ảnh bìa công ty
-            _preview(
-              url: cover,
-              height: 165,
-              placeholder:
-                  Icons.photo_size_select_actual_outlined,
+            _coverSection(
+              url: coverUrl,
               available: data['hasCover'] == true,
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 24),
 
-            // Logo công ty
-            _preview(
-              url: logo,
-              height: 105,
-              placeholder: Icons.apartment_rounded,
-              available: data['hasLogo'] == true,
+            const Divider(
+              color: _border,
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _uploading
-                      ? null
-                      : () => _pickAndUpload('cover'),
-                  icon: const Icon(
-                    Icons.wallpaper_outlined,
-                  ),
-                  label: const Text('Đổi ảnh bìa'),
-                ),
-
-                FilledButton.icon(
-                  onPressed: _uploading
-                      ? null
-                      : () => _pickAndUpload('logo'),
-                  icon: const Icon(
-                    Icons.add_photo_alternate_outlined,
-                  ),
-                  label: const Text('Đổi logo'),
-                ),
-              ],
+            _logoSection(
+              url: logoUrl,
             ),
 
-            if (_uploading)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: LinearProgressIndicator(),
-              ),
+            if (_uploading) ...[
+              const SizedBox(height: 18),
 
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(
-                    color: Colors.red,
-                  ),
-                ),
+              const LinearProgressIndicator(
+                color: _blue,
+                backgroundColor: _lightBlue,
               ),
+            ],
+
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+
+              _errorMessage(_error!),
+            ],
           ],
         );
       },

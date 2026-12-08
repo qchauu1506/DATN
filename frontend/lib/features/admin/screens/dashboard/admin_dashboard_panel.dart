@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../data/admin_dashboard_api.dart';
+import 'admin_dashboard_charts.dart';
 
 class AdminDashboardPanel extends StatefulWidget {
   final String accessToken;
   final String dashboardPath;
+  final Widget? header;
 
   const AdminDashboardPanel({
     super.key,
     required this.accessToken,
     this.dashboardPath = '/api/admin/dashboard',
+    this.header,
   });
 
   @override
@@ -34,6 +37,7 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
 
   late AdminDashboardApi _api;
   late Future<AdminDashboardSnapshot> _future;
+  late Future<AdminDashboardCharts> _chartsFuture;
 
   @override
   void initState() {
@@ -55,17 +59,21 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
       accessToken: widget.accessToken,
       dashboardPath: widget.dashboardPath,
     );
-    _future = _api.getOverview();
+    _chartsFuture = _api.getCharts();
+    _future = _api.getOverviewWithCharts(_chartsFuture);
   }
 
   Future<void> _refresh() async {
-    final request = _api.getOverview();
-    setState(() => _future = request);
-    try {
-      await request;
-    } catch (_) {
-      // FutureBuilder hiển thị lỗi từ API.
-    }
+    final charts = _api.getCharts();
+    final request = _api.getOverviewWithCharts(charts);
+    setState(() {
+      _future = request;
+      _chartsFuture = charts;
+    });
+    await Future.wait<void>([
+      request.then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+      charts.then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+    ]);
   }
 
   String _format(int? number) {
@@ -127,12 +135,12 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
     return SizedBox(
       width: width,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 136),
+        constraints: const BoxConstraints(minHeight: 130),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _border),
-          borderRadius: BorderRadius.circular(17),
+          gradient: LinearGradient(colors: [Colors.white, Color.lerp(Colors.white, item.color, .065)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          border: Border.all(color: item.color.withValues(alpha: .18)),
+          borderRadius: BorderRadius.circular(19),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,8 +155,8 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
             ),
             const SizedBox(height: 11),
             Text(_format(item.value),
-                style: const TextStyle(
-                  color: _navy, fontWeight: FontWeight.w800, fontSize: 27,
+                style: TextStyle(
+                  color: item.color, fontWeight: FontWeight.w800, fontSize: 29,
                 )),
             const SizedBox(height: 3),
             Text(item.title,
@@ -162,11 +170,10 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
   Widget _metricGrid(List<_DashboardMetric> items) {
     return LayoutBuilder(builder: (context, constraints) {
       const gap = 12.0;
-      final columns = constraints.maxWidth >= 800
-          ? 4
-          : constraints.maxWidth >= 490
-              ? 2
-              : 1;
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final columns = scale > 1.45 ? 1 : constraints.maxWidth >= 800
+          ? (items.length == 3 ? 3 : items.length == 2 ? 2 : 4)
+          : constraints.maxWidth >= 340 ? 2 : 1;
       final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
       return Wrap(
         spacing: gap,
@@ -229,11 +236,11 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1030),
+                constraints: const BoxConstraints(maxWidth: 1120),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _header(),
+                    widget.header ?? _header(),
                     const SizedBox(height: 16),
                     Row(children: [
                       const Expanded(
@@ -281,6 +288,30 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
                         return _overview(snapshot.data!);
                       },
                     ),
+                    _sectionTitle('Phân tích hệ thống'),
+                    FutureBuilder<AdminDashboardCharts>(
+                      future: _chartsFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
+                        }
+                        if (snapshot.hasError || !snapshot.hasData) {
+                          return Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _border)),
+                            child: Column(children: [
+                              const Icon(Icons.bar_chart_outlined, color: _muted, size: 36),
+                              const SizedBox(height: 8),
+                              Text('Không tải được biểu đồ: ${snapshot.error ?? "Thiếu dữ liệu"}', textAlign: TextAlign.center),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Tải lại biểu đồ')),
+                            ]),
+                          );
+                        }
+                        return AdminDashboardChartsPanel(data: snapshot.data!);
+                      },
+                    ),
+                    const SizedBox(height: 18),
                   ],
                 ),
               ),

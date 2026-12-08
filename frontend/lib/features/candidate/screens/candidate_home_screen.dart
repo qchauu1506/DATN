@@ -3,12 +3,19 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/role_bottom_nav.dart';
+import '../../../core/widgets/role_top_nav.dart';
+import '../../../core/widgets/account_avatar.dart';
 
 import '../../auth/data/auth_api.dart';
 
 import '../data/job_api.dart';
 import '../data/job_model.dart';
-import '../widgets/job_card.dart';
+import '../data/saved_jobs_controller.dart';
+import 'jobs/saved_jobs_screen.dart';
+import '../widgets/job_grid.dart';
+import '../../../core/config/salio_assets.dart';
+import 'jobs/company_directory_screen.dart';
+import '../widgets/career_promo_banner.dart';
 import 'jobs/job_detail_screen.dart';
 import 'profile/candidate_profile_screen.dart';
 import 'applications/candidate_applications_screen.dart';
@@ -34,6 +41,7 @@ class CandidateHomeScreen extends StatefulWidget {
 
 class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   final JobApi _jobApi = JobApi();
+  late final SavedJobsController _savedJobs;
 
   final _keywordController = TextEditingController();
   final _locationController = TextEditingController();
@@ -59,6 +67,96 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
 
   String? _workplaceType;
   String? _employmentType;
+  String? _salaryRange;
+  String _salaryType = 'all';
+  String _sort = 'newest';
+  bool _includeNegotiable = false;
+  final _jobSectionKey = GlobalKey();
+  late Future<JobPage> _highSalaryFuture;
+
+  static const _salaryBounds = <String, (int?, int?)>{
+    'under10': (null, 9999999),
+    '10-15': (10000000, 15000000),
+    '15-20': (15000000, 20000000),
+    '20-30': (20000000, 30000000),
+    '30-50': (30000000, 50000000),
+    '50plus': (50000000, null),
+    '20plus': (20000000, null),
+  };
+
+  static const _salaryOptions = [
+    _FilterOption(null, 'Tất cả'),
+    _FilterOption('under10', 'Dưới 10 triệu'),
+    _FilterOption('10-15', '10–15 triệu'),
+    _FilterOption('15-20', '15–20 triệu'),
+    _FilterOption('20-30', '20–30 triệu'),
+    _FilterOption('30-50', '30–50 triệu'),
+    _FilterOption('50plus', 'Từ 50 triệu'),
+    _FilterOption('20plus', 'Từ 20 triệu'),
+  ];
+
+  static const _sortOptions = [
+    _FilterOption('newest', 'Mới nhất'),
+    _FilterOption('salary_desc', 'Lương cao trước'),
+    _FilterOption('salary_asc', 'Lương thấp trước'),
+    _FilterOption('deadline', 'Sắp hết hạn'),
+  ];
+
+  String get _salaryRangeLabel => _salaryOptions
+      .firstWhere((item) => item.value == _salaryRange,
+          orElse: () => _salaryOptions.first).label;
+
+  void _resetSalaryFilters() {
+    _salaryRange = null;
+    _salaryType = 'all';
+    _sort = 'newest';
+    _includeNegotiable = false;
+  }
+
+  Future<JobPage> _getHighSalaryJobs() => _jobApi.getJobs(
+    limit: 6, salaryType: 'disclosed', sort: 'salary_desc',
+  );
+
+  Future<void> _refreshDiscovery() async {
+    setState(() => _highSalaryFuture = _getHighSalaryJobs());
+    await Future.wait([_loadJobs(), _savedJobs.refresh()]);
+  }
+
+  void _scrollToResults() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = _jobSectionKey.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(target,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero : const Duration(milliseconds: 350),
+          alignment: 0.02,
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  void _showPromotedJobs({required bool highSalary, bool threshold = false}) {
+    FocusScope.of(context).unfocus();
+    _keywordController.clear();
+    _locationController.clear();
+    setState(() {
+      _workplaceType = null;
+      _employmentType = null;
+      _resetSalaryFilters();
+      _tabIndex = 0;
+      _selectedJobId = null;
+      if (highSalary) {
+        _salaryRange = threshold ? '20plus' : null;
+        _salaryType = 'disclosed';
+        _sort = 'salary_desc';
+      }
+    });
+    _loadJobs();
+    _scrollToResults();
+  }
+
 
   // Tránh phản hồi API cũ ghi đè
   // lên kết quả của bộ lọc mới.
@@ -85,17 +183,21 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
       icon: Icons.person_outline_rounded,
       selectedIcon: Icons.person_rounded,
     ),
+    RoleTab(label: 'Công ty', icon: Icons.apartment_outlined, selectedIcon: Icons.apartment_rounded),
   ];
 
   @override
   void initState() {
     super.initState();
+    _savedJobs = SavedJobsController(widget.session.accessToken)..refresh();
+    _highSalaryFuture = _getHighSalaryJobs();
     _loadJobs();
   }
 
   @override
   void dispose() {
     _requestVersion++;
+    _savedJobs.dispose();
     _keywordController.dispose();
     _locationController.dispose();
     _keywordFocus.dispose();
@@ -130,11 +232,16 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     try {
       final result = await _jobApi.getJobs(
         page: nextPage,
-        limit: 6,
+        limit: 12,
         keyword: _keywordController.text,
         location: _locationController.text,
         workplaceType: _workplaceType,
         employmentType: _employmentType,
+        minSalary: _salaryBounds[_salaryRange]?.$1,
+        maxSalary: _salaryBounds[_salaryRange]?.$2,
+        salaryType: _salaryType,
+        includeNegotiable: _includeNegotiable,
+        sort: _sort,
       );
 
       if (!mounted || currentRequest != _requestVersion) {
@@ -197,6 +304,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     setState(() {
       _workplaceType = null;
       _employmentType = null;
+      _resetSalaryFilters();
       _selectedJobId = null;
       _tabIndex = 0;
     });
@@ -211,6 +319,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     setState(() {
       _workplaceType = null;
       _employmentType = null;
+      _resetSalaryFilters();
     });
 
     _loadJobs();
@@ -223,6 +332,10 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   Future<void> _openFilters() async {
     String? workplace = _workplaceType;
     String? employment = _employmentType;
+    String? salaryRange = _salaryRange;
+    String salaryType = _salaryType;
+    String sort = _sort;
+    bool includeNegotiable = _includeNegotiable;
 
     final result = await showModalBottomSheet<_FilterResult>(
       context: context,
@@ -336,6 +449,44 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
                             },
                           ),
 
+                          const SizedBox(height: 27),
+                          const Text('Mức lương mong muốn (VNĐ)', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 12),
+                          _filterOptions(
+                            selected: salaryType,
+                            options: const [
+                              _FilterOption('all', 'Tất cả'),
+                              _FilterOption('disclosed', 'Có công bố lương'),
+                              _FilterOption('negotiable', 'Thỏa thuận'),
+                            ],
+                            onChange: (value) => setSheetState(() {
+                              salaryType = value ?? 'all';
+                              if (salaryType == 'negotiable') salaryRange = null;
+                              if (salaryType != 'all') includeNegotiable = false;
+                            }),
+                          ),
+                          if (salaryType != 'negotiable') ...[
+                            const SizedBox(height: 12),
+                            _filterOptions(selected: salaryRange, options: _salaryOptions,
+                              onChange: (value) => setSheetState(() {
+                                salaryRange = value;
+                                if (value == null) includeNegotiable = false;
+                              })),
+                            if (salaryType == 'all' && salaryRange != null)
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: includeNegotiable,
+                                onChanged: (value) => setSheetState(() => includeNegotiable = value ?? false),
+                                title: const Text('Bao gồm lương thỏa thuận', style: TextStyle(fontSize: 13)),
+                              ),
+                            const SizedBox(height: 8),
+                            const Text('Kết quả bao gồm tin có khoảng lương giao với khoảng bạn chọn.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                          ],
+                          const SizedBox(height: 24),
+                          const Text('Sắp xếp', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 12),
+                          _filterOptions(selected: sort, options: _sortOptions,
+                            onChange: (value) => setSheetState(() => sort = value ?? 'newest')),
                           const SizedBox(height: 30),
 
                           Row(
@@ -345,6 +496,10 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
                                   setSheetState(() {
                                     workplace = null;
                                     employment = null;
+                                    salaryRange = null;
+                                    salaryType = 'all';
+                                    sort = 'newest';
+                                    includeNegotiable = false;
                                   });
                                 },
                                 child: const Text('Xóa bộ lọc'),
@@ -355,7 +510,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
                                   onPressed: () {
                                     Navigator.pop(
                                       sheetContext,
-                                      _FilterResult(workplace, employment),
+                                      _FilterResult(workplace, employment, salaryRange, salaryType, sort, includeNegotiable),
                                     );
                                   },
                                   icon: const Icon(Icons.check_rounded),
@@ -381,6 +536,10 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     setState(() {
       _workplaceType = result.workplace;
       _employmentType = result.employment;
+      _salaryRange = result.salaryRange;
+      _salaryType = result.salaryType;
+      _sort = result.sort;
+      _includeNegotiable = result.includeNegotiable;
     });
 
     _loadJobs();
@@ -409,23 +568,60 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     );
   }
 
+  // Việc làm đã lưu mở bằng route riêng, không làm chật 5 tab mobile.
+  Future<void> _openSavedJobs() async {
+    final navigator = Navigator.of(context);
+    final homeRoute = ModalRoute.of(context);
+    await navigator.push(MaterialPageRoute<void>(builder: (savedContext) => SavedJobsScreen(
+      controller: _savedJobs,
+      onOpen: (job) => JobDetailScreen.open(savedContext, jobId: job.id,
+        session: widget.session, canApply: true, savedJobs: _savedJobs,
+        onOpenCv: () {
+          if (!mounted) return;
+          if (homeRoute != null && homeRoute.isActive) {
+            navigator.popUntil((route) => identical(route, homeRoute));
+          }
+          setState(() { _selectedJobId = null; _tabIndex = 3; _openCvDirectly = true; });
+        }),
+    )));
+    if (mounted) await _savedJobs.refresh();
+  }
+
+
   // ======================================
   // GIAO DIỆN CHÍNH
   // ======================================
 
   @override
   Widget build(BuildContext context) {
+    final wideNav = RoleTopNav.useTopNav(context);
+    // Công ty đứng cạnh Khám phá; giữ nguyên index nội bộ các tab cũ.
+    const navOrder = [0, 4, 1, 2, 3];
+    final visibleTabs = navOrder.map((i) => _tabs[i]).toList();
     return Scaffold(
-      bottomNavigationBar: RoleBottomNav(
-        index: _tabIndex,
+      appBar: wideNav ? RoleTopNav(
+        index: navOrder.indexOf(_tabIndex),
         color: AppColors.blue,
-        tabs: _tabs,
-        onSelected: _selectTab,
+        tabs: visibleTabs,
+        onSelected: (index) => _selectTab(navOrder[index]),
+        roleLabel: 'Ứng viên',
+        accountName: widget.session.fullName,
+        onLogout: widget.onLogout,
+        avatar: AccountAvatar(accessToken: widget.session.accessToken, fullName: widget.session.fullName, radius: 18),
+        actions: [_savedShortcut(compact: true)],
+      ) : null,
+      bottomNavigationBar: wideNav ? null : RoleBottomNav(
+        index: navOrder.indexOf(_tabIndex),
+        color: AppColors.blue,
+        tabs: visibleTabs,
+        onSelected: (index) => _selectTab(navOrder[index]),
       ),
       body: SafeArea(
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 330),
           switchInCurve: Curves.easeOutCubic,
+          // Không giữ nhiều bản sao trang Khám phá đang chuyển ra.
+          layoutBuilder: (currentChild, previousChildren) => currentChild ?? const SizedBox.shrink(),
           child: KeyedSubtree(
             key: ValueKey('${_tabIndex}_${_selectedJobId ?? 'list'}'),
             child: _buildCurrentPage(),
@@ -442,6 +638,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
           return JobDetailScreen(
             jobId: _selectedJobId!,
             session: widget.session,
+            savedJobs: _savedJobs,
             onBack: () {
               setState(() {
                 _selectedJobId = null;
@@ -477,6 +674,8 @@ case 1:
     accessToken: widget.session.accessToken,
   );
 
+      case 4:
+        return SingleChildScrollView(padding: const EdgeInsets.all(18), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1160), child: CompanyDirectoryScreen(candidateToken: widget.session.accessToken, savedJobs: _savedJobs, onOpenJob: (id) => JobDetailScreen.open(context, jobId: id, session: widget.session, canApply: true, savedJobs: _savedJobs, onOpenCv: () => setState(() { _selectedJobId = null; _tabIndex = 3; _openCvDirectly = true; }))))));
       default:
         return _profilePage();
     }
@@ -488,7 +687,7 @@ case 1:
 
   Widget _discoveryPage() {
     return RefreshIndicator(
-      onRefresh: () => _loadJobs(),
+      onRefresh: _refreshDiscovery,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 35),
@@ -502,21 +701,32 @@ case 1:
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RoleHeader(
-                      title: 'Salio',
-                      subtitle: 'Khám phá cơ hội nghề nghiệp',
-                      accent: AppColors.blue,
-                      onLogout: widget.onLogout,
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    Entrance(child: _hero(wide)),
+                    if (!RoleTopNav.useTopNav(context)) ...[
+                      RoleHeader(
+                        title: 'Salio',
+                        subtitle: 'Khám phá cơ hội nghề nghiệp',
+                        accent: AppColors.blue,
+                        onLogout: widget.onLogout,
+                      ),
+                      const SizedBox(height: 22),
+                    ],
+                    Entrance(child: CareerPromoBanner(
+                      welcomeBanner: _hero(wide),
+                      height: wide ? 320 : 310,
+                      onHighSalary: () => _showPromotedJobs(highSalary: true, threshold: true),
+                      onNewest: () => _showPromotedJobs(highSalary: false),
+                      onOpenCv: () => setState(() {
+                        _tabIndex = 3;
+                        _selectedJobId = null;
+                        _openCvDirectly = true;
+                      }),
+                    )),
 
                     const SizedBox(height: 23),
 
                     _searchPanel(wide),
-
+                    const SizedBox(height: 24),
+                    _highSalarySection(wide),
                     const SizedBox(height: 29),
 
                     _quickKeywords(),
@@ -527,7 +737,7 @@ case 1:
 
                     const SizedBox(height: 35),
 
-                    _jobSection(wide),
+                    KeyedSubtree(key: _jobSectionKey, child: _jobSection(wide)),
 
                     const SizedBox(height: 25),
                   ],
@@ -558,7 +768,7 @@ case 1:
           fit: StackFit.expand,
           children: [
             Image.asset(
-              'assets/images/welcome_banner.jpg',
+              SalioAssets.welcome,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) {
                 return Container(
@@ -760,7 +970,8 @@ case 1:
   }
 
   Widget _filterButton() {
-    final hasFilters = _workplaceType != null || _employmentType != null;
+    final hasFilters = _workplaceType != null || _employmentType != null ||
+        _salaryRange != null || _salaryType != 'all' || _sort != 'newest';
 
     return Stack(
       clipBehavior: Clip.none,
@@ -788,6 +999,32 @@ case 1:
           ),
       ],
     );
+  }
+
+  Widget _highSalarySection(bool wide) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.trending_up_rounded, color: AppColors.green),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('Việc làm lương cao', style: TextStyle(color: AppColors.navy, fontSize: 22, fontWeight: FontWeight.w800))),
+        TextButton(onPressed: () => _showPromotedJobs(highSalary: true), child: const Text('Xem tất cả')),
+      ]),
+      const Text('Xếp theo mức lương công bố, chỉ gồm tin còn hạn.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+      const SizedBox(height: 12),
+      FutureBuilder<JobPage>(future: _highSalaryFuture, builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        if (snapshot.hasError) {
+          return OutlinedButton.icon(onPressed: () => setState(() => _highSalaryFuture = _getHighSalaryJobs()), icon: const Icon(Icons.refresh_rounded), label: const Text('Tải lại đề xuất lương cao'));
+        }
+        final jobs = snapshot.data?.jobs ?? <JobModel>[];
+        if (jobs.isEmpty) {
+          return const Text('Hiện chưa có tin công bố mức lương.', style: TextStyle(color: AppColors.muted));
+        }
+        return JobGrid(jobs: jobs, savedJobs: _savedJobs, onOpen: (job) => setState(() => _selectedJobId = job.id));
+      }),
+    ]);
   }
 
   // ======================================
@@ -947,29 +1184,51 @@ case 1:
   // ======================================
   // KHU VỰC DANH SÁCH VIỆC LÀM
   // ======================================
-
+Widget _savedShortcut({bool compact = false}) => ListenableBuilder(
+    listenable: _savedJobs,
+    builder: (context, _) {
+      final count = _savedJobs.ready ? _savedJobs.count : null;
+      final label = count == null ? 'Việc làm đã lưu' : 'Việc làm đã lưu ($count)';
+      if (compact) return IconButton(tooltip: label, onPressed: _openSavedJobs,
+        icon: Badge(isLabelVisible: (count ?? 0) > 0, label: Text('${count ?? 0}'), child: const Icon(Icons.bookmark_border_rounded, color: AppColors.blue)));
+      return OutlinedButton.icon(onPressed: _openSavedJobs,
+        icon: const Icon(Icons.bookmark_border_rounded), label: Text(label));
+    },
+  );
   Widget _jobSection(bool wide) {
     final main = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Việc làm đang tuyển',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 560 ||
+                MediaQuery.textScalerOf(context).scale(14) > 18;
+            return Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Việc làm đang tuyển',
+                    style: TextStyle(
+                      fontSize: compact ? 18 : 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Làm mới danh sách',
-              onPressed: () => _loadJobs(),
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.blue),
-            ),
-          ],
+                const SizedBox(width: 8),
+                _savedShortcut(compact: compact),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Làm mới danh sách',
+                  onPressed: () => _loadJobs(),
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    color: AppColors.blue,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
 
         const SizedBox(height: 7),
@@ -982,36 +1241,24 @@ case 1:
           style: const TextStyle(color: AppColors.muted, fontSize: 13),
         ),
 
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          if (_salaryRange != null) InputChip(label: Text(_salaryRangeLabel), onDeleted: () { setState(() { _salaryRange = null; _includeNegotiable = false; }); _loadJobs(); }),
+          if (_salaryType != 'all') InputChip(label: Text(_salaryType == 'disclosed' ? 'Có công bố lương' : 'Lương thỏa thuận'), onDeleted: () { setState(() => _salaryType = 'all'); _loadJobs(); }),
+          if (_sort != 'newest') InputChip(label: Text(_sortOptions.firstWhere((item) => item.value == _sort).label), onDeleted: () { setState(() => _sort = 'newest'); _loadJobs(); }),
+        ]),
         const SizedBox(height: 18),
 
         _jobResults(),
       ],
     );
 
-    if (!wide) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [main, const SizedBox(height: 25), _careerTips()],
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: main),
-        const SizedBox(width: 22),
-        SizedBox(
-          width: 278,
-          child: Column(
-            children: [
-              _careerTips(),
-              const SizedBox(height: 16),
-              _filterSummary(),
-            ],
-          ),
-        ),
-      ],
-    );
+    // Dành toàn bộ chiều rộng cho lưới; giữ mẹo và bộ lọc bên dưới.
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      main, const SizedBox(height: 25),
+      if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: _careerTips()), const SizedBox(width: 16), Expanded(child: _filterSummary())])
+      else ...[_careerTips(), const SizedBox(height: 12), _filterSummary()],
+    ]);
   }
 
   Widget _jobResults() {
@@ -1057,18 +1304,8 @@ case 1:
 
     return Column(
       children: [
-        for (final job in _jobs) ...[
-          JobCard(
-            key: ValueKey(job.id),
-            job: job,
-            onTap: () {
-              setState(() {
-                _selectedJobId = job.id;
-              });
-            },
-          ),
-          const SizedBox(height: 13),
-        ],
+        JobGrid(jobs: _jobs, savedJobs: _savedJobs, onOpen: (job) => setState(() => _selectedJobId = job.id)),
+        const SizedBox(height: 12),
 
         if (_error != null) ...[
           Text(
@@ -1265,7 +1502,12 @@ class _FilterResult {
   final String? workplace;
   final String? employment;
 
-  const _FilterResult(this.workplace, this.employment);
+  final String? salaryRange;
+  final String salaryType;
+  final String sort;
+  final bool includeNegotiable;
+
+  const _FilterResult(this.workplace, this.employment, this.salaryRange, this.salaryType, this.sort, this.includeNegotiable);
 }
 
 class _FeatureInfo {

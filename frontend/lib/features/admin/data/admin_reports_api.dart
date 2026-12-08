@@ -94,6 +94,7 @@ class AdminViolationReport {
         'job' => 'Tin tuyển dụng',
         'company' => 'Công ty',
         'candidate' => 'Ứng viên',
+        'company_review' => 'Đánh giá công ty',
         _ => targetType.isEmpty ? 'Không xác định' : targetType,
       };
 
@@ -270,6 +271,20 @@ class AdminReportsApi {
       reporter: reporter,
       target: target,
     );
+  }
+
+  Future<void> moderateReview({
+    required String reviewId,
+    required String status,
+    required String reason,
+    required String expectedUpdatedAt,
+  }) async {
+    final response = await _send(() => http.patch(
+      ApiConfig.uri('/api/company-media/reviews/moderation/${Uri.encodeComponent(reviewId)}'),
+      headers: _headers,
+      body: jsonEncode({'status': status, 'reason': reason.trim(), 'expectedUpdatedAt': expectedUpdatedAt}),
+    ));
+    _decode(response);
   }
 
   Future<void> updateStatus({

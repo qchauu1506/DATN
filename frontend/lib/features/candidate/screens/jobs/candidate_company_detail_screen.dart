@@ -5,12 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../../core/config/api_config.dart';
+import '../../../../core/widgets/company_logo.dart';
+import '../../data/job_api.dart';
+import '../../data/job_model.dart';
+import '../../data/saved_jobs_controller.dart';
+import '../../widgets/job_grid.dart';
+import '../../../shared/reviews/company_reviews_panel.dart';
+import '../../../shared/reports/report_violation_button.dart';
 
 /// Trang hồ sơ công ty dùng chung
 /// cho Candidate và Recruiter.
 class CandidateCompanyDetailScreen extends StatefulWidget {
   final String jobId;
+  final String? companyId;
+  final ValueChanged<String>? onOpenJob;
 
+  final String? candidateToken;
+  final SavedJobsController? savedJobs;
   final String? ownerToken;
   final VoidCallback? onEdit;
 
@@ -19,16 +30,25 @@ class CandidateCompanyDetailScreen extends StatefulWidget {
   const CandidateCompanyDetailScreen({
     super.key,
     required this.jobId,
-  })  : ownerToken = null,
+    this.onOpenJob,
+    this.candidateToken,
+    this.savedJobs,
+  })  : companyId = null, ownerToken = null,
         onEdit = null;
+
+  // Mở trực tiếp từ danh bạ công ty, không cần có tin tuyển dụng.
+  const CandidateCompanyDetailScreen.byId({
+    super.key, required this.companyId, this.onOpenJob, this.candidateToken, this.savedJobs,
+  }) : jobId = '', ownerToken = null, onEdit = null;
 
   // Constructor bổ sung dành cho Recruiter.
   const CandidateCompanyDetailScreen.owner({
     super.key,
     required String accessToken,
     required this.onEdit,
-  })  : jobId = '',
-        ownerToken = accessToken;
+    this.onOpenJob,
+  })  : companyId = null, jobId = '',
+        ownerToken = accessToken, candidateToken = null, savedJobs = null;
 
   @override
   State<CandidateCompanyDetailScreen> createState() =>
@@ -43,15 +63,28 @@ class _CandidateCompanyDetailScreenState
   static const _blue = Color(0xFF4786CC);
 
   late Future<Map<String, dynamic>> _future;
+  SavedJobsController? _ownSavedJobs;
+  SavedJobsController? get _savedJobs => widget.savedJobs ?? _ownSavedJobs;
 
   bool get _isOwner => widget.ownerToken != null;
 
   int _imageVersion = 0;
+  String? _publicCompanyId;
+  int _jobsPage = 1;
 
   @override
   void initState() {
     super.initState();
+    if (widget.savedJobs == null && widget.candidateToken?.isNotEmpty == true) {
+      _ownSavedJobs = SavedJobsController(widget.candidateToken!)..refresh();
+    }
     _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _ownSavedJobs?.dispose();
+    super.dispose();
   }
 
   // ==================================================
@@ -61,13 +94,30 @@ class _CandidateCompanyDetailScreenState
   Future<Map<String, dynamic>> _load() async {
     _imageVersion = DateTime.now().millisecondsSinceEpoch;
 
+    final id = widget.companyId ?? _publicCompanyId;
     final path = _isOwner
         ? '/api/company-media/me/profile'
-        : '/api/company-media/public/from-job/'
-            '${Uri.encodeComponent(widget.jobId)}';
+        : id != null
+            ? '/api/company-media/public/company/${Uri.encodeComponent(id)}'
+            : '/api/company-media/public/from-job/${Uri.encodeComponent(widget.jobId)}';
+    final data = await _request(path, page: !_isOwner && id != null ? _jobsPage : null);
+    // Từ tin tuyển dụng: giữ kiểm tra công khai của route cũ,
+    // sau đó chuyển sang API theo công ty để có phân trang đầy đủ.
+    if (!_isOwner && id == null) {
+      final company = data['company'];
+      if (company is Map && company['id'] is String) {
+        _publicCompanyId = company['id'] as String;
+        return _request('/api/company-media/public/company/${Uri.encodeComponent(_publicCompanyId!)}', page: _jobsPage);
+      }
+    }
+    return data;
+  }
 
+  Future<Map<String, dynamic>> _request(String path, {int? page}) async {
+    final base = ApiConfig.uri(path);
+    final uri = page == null ? base : base.replace(queryParameters: {'page': '$page', 'limit': '20'});
     final response = await http.get(
-      ApiConfig.uri(path),
+      uri,
       headers: {
         'Accept': 'application/json',
         if (_isOwner)
@@ -98,6 +148,7 @@ class _CandidateCompanyDetailScreenState
 
   void _reload() {
     setState(() {
+      _jobsPage = 1;
       _future = _load();
     });
   }
@@ -251,6 +302,111 @@ class _CandidateCompanyDetailScreenState
     );
   }
 
+  // Logo nằm chính giữa, chồng lên mép dưới ảnh bìa.
+  Widget _companyHeader({
+    required Map<String, dynamic> company,
+    required String name,
+    required String logoUrl,
+    required String coverUrl,
+    required String jobCount,
+  }) {
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 650;
+      final coverHeight = wide ? 260.0 : 175.0;
+      final avatarSize = wide ? 112.0 : 90.0;
+      final outerSize = avatarSize + 10;
+      return Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: _border),
+          borderRadius: BorderRadius.circular(23),
+        ),
+        child: Column(children: [
+          Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              SizedBox(width: double.infinity, height: coverHeight + outerSize / 2),
+              Positioned(top: 0, left: 0, right: 0, child:
+                company['hasCover'] == true
+                    ? _photo(coverUrl, height: coverHeight, fallback: Icons.landscape_outlined)
+                    : Container(
+                        height: coverHeight,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: const LinearGradient(colors: [Color(0xFF275AA7), Color(0xFF85B7EE)]),
+                        ),
+                        child: const Icon(Icons.apartment_rounded, size: 65, color: Colors.white),
+                      ),
+              ),
+              Positioned(top: coverHeight - outerSize / 2, child: Container(
+                width: outerSize,
+                height: outerSize,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: _navy.withValues(alpha: .14), blurRadius: 12, offset: const Offset(0, 4))],
+                ),
+                child: CompanyLogo(url: logoUrl, size: avatarSize, radius: avatarSize / 2),
+              )),
+            ],
+          ),
+          Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 22), child: Column(children: [
+            Text(name, textAlign: TextAlign.center, style: TextStyle(color: _navy, fontSize: wide ? 28 : 23, fontWeight: FontWeight.w800, height: 1.3)),
+            const SizedBox(height: 7),
+            Text(_displayText(company['industry']), textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 14)),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: const Color(0xFFEAF7F2), borderRadius: BorderRadius.circular(30)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.work_outline_rounded, size: 16, color: Color(0xFF249986)),
+                const SizedBox(width: 7),
+                Flexible(child: Text(jobCount, style: const TextStyle(color: Color(0xFF249986), fontWeight: FontWeight.w700, fontSize: 12))),
+              ]),
+            ),
+          ])),
+        ]),
+      );
+    });
+  }
+
+  // Giữ điều hướng hiện có. Nếu màn hình owner chưa truyền callback,
+  // mở chi tiết chỉ đọc, không tạo khả năng ứng tuyển cho Recruiter.
+  void _openJob(String id) {
+    final callback = widget.onOpenJob;
+    if (callback != null) {
+      callback(id);
+      return;
+    }
+    final future = JobApi().getJobDetail(id);
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Chi tiết việc làm'),
+      content: SizedBox(width: 560, child: FutureBuilder<JobModel>(
+        future: future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return Text(snapshot.error?.toString() ?? 'Không tải được việc làm.');
+          }
+          final job = snapshot.data!;
+          return SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(job.title, style: const TextStyle(color: _navy, fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8), Text(job.salaryLabel, style: const TextStyle(color: Color(0xFF249986), fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8), Text(job.location), Text(job.employmentLabel), Text('Hạn: ${job.deadlineLabel}'),
+            const SizedBox(height: 16), _textCard('Mô tả công việc', Icons.description_outlined, _displayText(job.description)),
+            const SizedBox(height: 10), _textCard('Yêu cầu', Icons.checklist_rounded, _displayText(job.requirements)),
+            const SizedBox(height: 10), _textCard('Quyền lợi', Icons.card_giftcard_outlined, _displayText(job.benefits)),
+          ]));
+        },
+      )),
+      actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Đóng'))],
+    ));
+  }
+
   // ==================================================
   // THÔNG TIN CÔNG TY
   // ==================================================
@@ -264,6 +420,9 @@ class _CandidateCompanyDetailScreenState
         data['jobs'] is List ? data['jobs'] as List : const [];
 
     final id = company['id']?.toString() ?? '';
+    final pagination = data['jobsPagination'];
+    final totalPages = pagination is Map ? int.tryParse('${pagination['totalPages']}') ?? 1 : 1;
+    final total = pagination is Map ? int.tryParse('${pagination['total']}') ?? jobs.length : jobs.length;
 
     final name =
         company['name']?.toString() ?? 'Doanh nghiệp';
@@ -298,118 +457,14 @@ class _CandidateCompanyDetailScreenState
             children: [
               const SizedBox(height: 5),
 
-              // ========================================
-              // ẢNH BÌA
-              // ========================================
-
-              if (company['hasCover'] == true)
-                _photo(
-                  coverUrl,
-                  height: 230,
-                  fallback: Icons.landscape_outlined,
-                )
-              else
-                Container(
-                  height: 185,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF275AA7),
-                        Color(0xFF85B7EE),
-                      ],
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.apartment_rounded,
-                    size: 65,
-                    color: Colors.white,
-                  ),
-                ),
-
-              const SizedBox(height: 20),
-
-              // ========================================
-              // LOGO VÀ TÊN CÔNG TY
-              // ========================================
-
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 76,
-                    height: 76,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: _border),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: logoUrl.isNotEmpty
-                        ? Image.network(
-                            logoUrl,
-                            fit: BoxFit.contain,
-                            errorBuilder: (
-                              context,
-                              error,
-                              stackTrace,
-                            ) {
-                              return const Icon(
-                                Icons.apartment_rounded,
-                                size: 40,
-                                color: _blue,
-                              );
-                            },
-                          )
-                        : const Icon(
-                            Icons.apartment_rounded,
-                            color: Color(0xFF4A8AD0),
-                            size: 40,
-                          ),
-                  ),
-
-                  const SizedBox(width: 17),
-
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: _navy,
-                          ),
-                        ),
-
-                        const SizedBox(height: 5),
-
-                        Text(
-                          company['industry']?.toString() ?? '',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: _muted,
-                          ),
-                        ),
-
-                        const SizedBox(height: 5),
-
-                        Text(
-                          jobs.length == 20
-                              ? 'Hiển thị 20 vị trí đang tuyển'
-                              : '${jobs.length} vị trí đang tuyển',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF407DBE),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              _companyHeader(
+                company: company,
+                name: name,
+                logoUrl: logoUrl,
+                coverUrl: coverUrl,
+                jobCount: _isOwner && jobs.length == 20
+                    ? 'Hiển thị 20 vị trí đang tuyển'
+                    : '$total vị trí đang tuyển',
               ),
 
               // ========================================
@@ -434,6 +489,10 @@ class _CandidateCompanyDetailScreenState
               ),
 
               const SizedBox(height: 15),
+              if (!_isOwner && widget.candidateToken != null && widget.candidateToken!.isNotEmpty && id.isNotEmpty) ...[
+                ReportViolationButton(accessToken: widget.candidateToken!, role: 'candidate', targetType: 'company', targetId: id, targetTitle: name, label: 'Báo cáo công ty'),
+                const SizedBox(height: 15),
+              ],
 
               // ========================================
               // THÔNG TIN LIÊN HỆ
@@ -443,7 +502,8 @@ class _CandidateCompanyDetailScreenState
                 'Thông tin liên hệ',
                 Icons.location_on_outlined,
                 'Địa chỉ: ${_displayText(company['address'])}\n'
-                'Website: ${_displayText(company['website'])}',
+                'Website: ${_displayText(company['website'])}'
+                "${company['companySize'] != null ? '\nQuy mô: ${company['companySize']} nhân viên' : ''}",
               ),
 
               const SizedBox(height: 26),
@@ -471,66 +531,31 @@ class _CandidateCompanyDetailScreenState
                   ),
                 ),
 
-              for (final raw in jobs)
-                if (raw is Map) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(17),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: Colors.white,
-                      border: Border.all(color: _border),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEAF2FF),
-                            borderRadius:
-                                BorderRadius.circular(13),
-                          ),
-                          child: const Icon(
-                            Icons.work_outline_rounded,
-                            color: _blue,
-                          ),
-                        ),
+              if (jobs.isNotEmpty)
+                CompanyJobGrid(
+                  jobs: jobs.whereType<Map>().toList(),
+                  companyName: name,
+                  logoUrl: logoUrl,
+                  savedJobs: _isOwner ? null : _savedJobs,
+                  onOpen: _openJob,
+                ),
 
-                        const SizedBox(width: 12),
-
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                raw['title']?.toString() ??
-                                    'Tin tuyển dụng',
-                                style: const TextStyle(
-                                  color: _navy,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-
-                              const SizedBox(height: 5),
-
-                              Text(
-                                raw['location']?.toString() ?? '',
-                                style: const TextStyle(
-                                  color: _muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
+              if (!_isOwner && totalPages > 1)
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  IconButton(tooltip: 'Trang trước', onPressed: _jobsPage > 1 ? () => setState(() { _jobsPage--; _future = _load(); }) : null, icon: const Icon(Icons.chevron_left)),
+                  Text('Trang $_jobsPage/$totalPages'),
+                  IconButton(tooltip: 'Trang sau', onPressed: _jobsPage < totalPages ? () => setState(() { _jobsPage++; _future = _load(); }) : null, icon: const Icon(Icons.chevron_right)),
+                ]),
+              // Đánh giá đặt ở cuối trang, sau danh sách và phân trang việc làm.
+              if (id.isNotEmpty && company['status'] != 'suspended') ...[
+                const SizedBox(height: 28),
+                CompanyReviewsPanel(
+                  key: ValueKey('reviews-$id'),
+                  companyId: id,
+                  candidateToken: widget.candidateToken,
+                  ownerToken: widget.ownerToken,
+                ),
+              ],
               const SizedBox(height: 28),
             ],
           ),
@@ -553,7 +578,7 @@ class _CandidateCompanyDetailScreenState
           _isOwner ? 'Công ty của tôi' : 'Hồ sơ công ty',
         ),
         backgroundColor: Colors.white,
-        automaticallyImplyLeading: !_isOwner,
+        automaticallyImplyLeading: true,
         actions: [
           IconButton(
             tooltip: 'Tải lại hồ sơ',

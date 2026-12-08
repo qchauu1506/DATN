@@ -181,6 +181,7 @@ class _AdminReportsPanelState extends State<AdminReportsPanel> {
       'job': 'Tin tuyển dụng',
       'company': 'Công ty',
       'candidate': 'Ứng viên',
+      'company_review': 'Đánh giá công ty',
     };
 
     Widget field(String title, String value, Map<String, String> choices,

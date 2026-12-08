@@ -1,7 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../core/config/api_config.dart';
+import '../../../core/widgets/company_logo.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/config/salio_assets.dart';
+import 'discovery/recruiter_discovery_screen.dart';
 import '../../../core/widgets/role_bottom_nav.dart';
+import '../../../core/widgets/role_top_nav.dart';
 import '../../auth/data/auth_api.dart';
 import '../data/recruiter_job_api.dart';
 import '../data/recruiter_job_model.dart';
@@ -29,12 +38,36 @@ class RecruiterHomeScreen extends StatefulWidget {
 
 class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   late final RecruiterJobApi _api;
+  late Future<String> _companyLogoFuture;
 
   final _searchController = TextEditingController();
 
   List<RecruiterJob> _jobs = [];
 
   int _tabIndex = 0;
+  static const _tabs = [
+          RoleTab(
+            label: 'Tổng quan',
+            icon: Icons.space_dashboard_outlined,
+            selectedIcon: Icons.space_dashboard_rounded,
+          ),
+          RoleTab(
+            label: 'Tin đăng',
+            icon: Icons.work_outline_rounded,
+            selectedIcon: Icons.work_rounded,
+          ),
+          RoleTab(
+            label: 'Ứng viên',
+            icon: Icons.people_outline_rounded,
+            selectedIcon: Icons.people_rounded,
+          ),
+          RoleTab(
+            label: 'Phỏng vấn',
+            icon: Icons.event_outlined,
+            selectedIcon: Icons.event_rounded,
+          ),
+          RoleTab(label: 'Khám phá', icon: Icons.explore_outlined, selectedIcon: Icons.explore_rounded),
+  ];
   String _statusFilter = 'all';
   bool _jobsTableView = false;
 
@@ -57,6 +90,7 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   void initState() {
     super.initState();
     _api = RecruiterJobApi(widget.session.accessToken);
+    _companyLogoFuture = _fetchCompanyLogo();
     _loadJobs();
   }
 
@@ -702,6 +736,34 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     );
   }
 
+  Widget _overviewBanner() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(25),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 650;
+        return Stack(children: [
+          Positioned.fill(child: Image.asset(SalioAssets.recruiter, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF285FC0)))),
+          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [const Color(0xFF173758).withValues(alpha: .86), const Color(0xFF285FC0).withValues(alpha: .36)])))),
+          Padding(padding: EdgeInsets.all(wide ? 28 : 19), child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('SALIO · TUYỂN DỤNG', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              const SizedBox(height: 10),
+              Text('Kết nối đúng người,\nxây dựng đội ngũ mạnh.', style: TextStyle(color: Colors.white, fontSize: wide ? 29 : 23, fontWeight: FontWeight.w800, height: 1.25)),
+              const SizedBox(height: 10),
+              const Text('Quản lý tin tuyển dụng và tìm kiếm ứng viên phù hợp.', style: TextStyle(color: Colors.white, fontSize: 13)),
+              const SizedBox(height: 16),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                SizedBox(width: 190, height: 48, child: FilledButton.icon(onPressed: () => _openJobEditor(), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Đăng tin'), style: FilledButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: Colors.white, foregroundColor: AppColors.blueDark))),
+                SizedBox(width: 190, height: 48, child: OutlinedButton.icon(onPressed: _openCompany, icon: const Icon(Icons.apartment_rounded, size: 18), label: const Text('Hồ sơ công ty'), style: OutlinedButton.styleFrom(minimumSize: Size.zero, padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)))),
+              ]),
+            ])),
+            if (wide) const SizedBox(width: 160),
+          ])),
+        ]);
+      }),
+    );
+  }
+
   Widget _overviewPage() {
     if (_loading) {
       return const Center(
@@ -723,6 +785,8 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
               'tuyển dụng của bạn trên Salio.',
         ),
 
+        const SizedBox(height: 16),
+        _overviewBanner(),
         const SizedBox(height: 23),
 
         _stats(),
@@ -862,6 +926,48 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   }
 
   
+  // Đọc logo doanh nghiệp, không dùng avatar tài khoản cá nhân.
+  Future<String> _fetchCompanyLogo() async {
+    try {
+      final response = await http.get(
+        ApiConfig.uri('/api/company-media/me'),
+        headers: {
+          'Authorization': 'Bearer ${widget.session.accessToken}',
+          'Accept': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return '';
+      final json = jsonDecode(utf8.decode(response.bodyBytes));
+      if (json is! Map || json['success'] == false || json['data'] is! Map) {
+        return '';
+      }
+      final data = json['data'] as Map;
+      final id = data['companyId']?.toString() ?? '';
+      if (data['hasLogo'] == true && id.isNotEmpty) {
+        return ApiConfig.uri('/api/company-media/${Uri.encodeComponent(id)}/logo')
+            .replace(queryParameters: {'v': '${DateTime.now().millisecondsSinceEpoch}'})
+            .toString();
+      }
+      return data['logoUrl']?.toString() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  void _refreshCompanyLogo() {
+    if (!mounted) return;
+    setState(() => _companyLogoFuture = _fetchCompanyLogo());
+  }
+
+  Widget _companyAvatar() {
+    return FutureBuilder<String>(
+      future: _companyLogoFuture,
+      builder: (context, snapshot) => CompanyLogo(
+        url: snapshot.data ?? '', size: 40, radius: 20,
+      ),
+    );
+  }
+
   Future<void> _openCompany() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -869,6 +975,8 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
             RecruiterCompanyScreen(accessToken: widget.session.accessToken),
       ),
     );
+    // Sau khi đổi logo trong hồ sơ, cập nhật ngay navbar.
+    _refreshCompanyLogo();
   }
 
   Future<void> _openJobEditor([RecruiterJob? job]) async {
@@ -927,11 +1035,58 @@ case 3:
     }
   }
 
+  List<Widget> _headerActions({required bool desktop}) => [
+          IconButton(
+            tooltip: 'Báo cáo của tôi',
+            icon: const Icon(Icons.flag_outlined, color: AppColors.blue),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MyReportsScreen(
+                  accessToken: widget.session.accessToken,
+                  role: 'recruiter',
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hồ sơ công ty',
+            onPressed: _openCompany,
+            icon: const Icon(Icons.apartment_rounded, color: AppColors.blue),
+          ),
+
+          IconButton(
+            tooltip: 'Làm mới dữ liệu',
+            onPressed: _loading ? null : () {
+              _refreshCompanyLogo();
+              _loadJobs();
+            },
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          if (!desktop) PopupMenuButton<String>(
+            tooltip: 'Tài khoản nhà tuyển dụng',
+            onSelected: (value) { if (value == 'logout') widget.onLogout(); },
+            itemBuilder: (_) => const [PopupMenuItem<String>(value: 'logout', child: Text('Đăng xuất'))],
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _companyAvatar()),
+          ),
+          const SizedBox(width: 7),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final wideNav = RoleTopNav.useTopNav(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
+      appBar: wideNav ? RoleTopNav(
+        index: _tabIndex,
+        color: AppColors.blue,
+        tabs: _tabs,
+        onSelected: (index) => setState(() => _tabIndex = index),
+        roleLabel: 'Nhà tuyển dụng',
+        accountName: widget.session.fullName,
+        onLogout: widget.onLogout,
+        avatar: _companyAvatar(),
+        actions: _headerActions(desktop: true),
+      ) : AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         title: Row(
@@ -943,11 +1098,8 @@ case 3:
                 color: const Color(0xFFEAF2FF),
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: const Icon(
-                Icons.business_center_outlined,
-                color: AppColors.blue,
-                size: 21,
-              ),
+              clipBehavior: Clip.antiAlias,
+                child: Image.asset(SalioAssets.logo, width: 36, height: 36, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.business_center_outlined, color: AppColors.blue, size: 21)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -978,40 +1130,10 @@ case 3:
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Báo cáo của tôi',
-            icon: const Icon(Icons.flag_outlined, color: AppColors.blue),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => MyReportsScreen(
-                  accessToken: widget.session.accessToken,
-                  role: 'recruiter',
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Hồ sơ công ty',
-            onPressed: _openCompany,
-            icon: const Icon(Icons.apartment_rounded, color: AppColors.blue),
-          ),
-
-          IconButton(
-            tooltip: 'Làm mới dữ liệu',
-            onPressed: _loading ? null : _loadJobs,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'Đăng xuất',
-            onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout_rounded),
-          ),
-          const SizedBox(width: 7),
-        ],
+        actions: _headerActions(desktop: false),
       ),
 
-      body: RefreshIndicator(
+      body: _tabIndex == 4 ? RecruiterDiscoveryScreen(session: widget.session) : RefreshIndicator(
         onRefresh: _loadJobs,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -1025,34 +1147,13 @@ case 3:
         ),
       ),
 
-      bottomNavigationBar: RoleBottomNav(
+      bottomNavigationBar: wideNav ? null : RoleBottomNav(
         index: _tabIndex,
         color: AppColors.blue,
         onSelected: (index) {
           setState(() => _tabIndex = index);
         },
-        tabs: const [
-          RoleTab(
-            label: 'Tổng quan',
-            icon: Icons.space_dashboard_outlined,
-            selectedIcon: Icons.space_dashboard_rounded,
-          ),
-          RoleTab(
-            label: 'Tin đăng',
-            icon: Icons.work_outline_rounded,
-            selectedIcon: Icons.work_rounded,
-          ),
-          RoleTab(
-            label: 'Ứng viên',
-            icon: Icons.people_outline_rounded,
-            selectedIcon: Icons.people_rounded,
-          ),
-          RoleTab(
-            label: 'Phỏng vấn',
-            icon: Icons.event_outlined,
-            selectedIcon: Icons.event_rounded,
-          ),
-        ],
+        tabs: _tabs,
       ),
     );
   }

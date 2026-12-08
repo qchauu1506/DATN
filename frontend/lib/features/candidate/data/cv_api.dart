@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -103,9 +102,29 @@ class CvApi {
 
   // ======================================
   // UPLOAD PDF
+  // GIỮ NGUYÊN HÀM CŨ
   // ======================================
 
   Future<void> uploadCv({
+    required String token,
+    required String title,
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    await uploadCvAndGetId(
+      token: token,
+      title: title,
+      fileName: fileName,
+      bytes: bytes,
+    );
+  }
+
+  // ======================================
+  // UPLOAD PDF VÀ LẤY ID CV
+  // HÀM BỔ SUNG MỚI
+  // ======================================
+
+  Future<String?> uploadCvAndGetId({
     required String token,
     required String title,
     required String fileName,
@@ -127,6 +146,14 @@ class CvApi {
         bytes.length > 5 * 1024 * 1024) {
       throw const ApiException(
         'PDF phải có dung lượng từ 1 byte đến 5 MB.',
+      );
+    }
+
+    // Kiểm tra chữ ký PDF cơ bản.
+    if (bytes.length < 5 ||
+        String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+      throw const ApiException(
+        'File được chọn không phải PDF hợp lệ.',
       );
     }
 
@@ -156,13 +183,47 @@ class CvApi {
           .send()
           .timeout(_timeout);
 
-      final response =
-          await http.Response.fromStream(streamed);
+      final response = await http.Response
+          .fromStream(streamed)
+          .timeout(_timeout);
 
-      _read(response);
+      final json = _read(response);
+
+      // Tìm ID của CV vừa được Backend tạo.
+      final data = json['data'];
+
+      dynamic rawCv;
+
+      if (data is Map) {
+        rawCv = data['cv'] ?? data;
+      }
+
+      rawCv ??= json['cv'];
+
+      if (rawCv is Map) {
+        final id = rawCv['id'] ??
+            rawCv['_id'] ??
+            rawCv['cvId'];
+
+        if (id is String && id.trim().isNotEmpty) {
+          return id.trim();
+        }
+      }
+
+      final id = json['cvId'] ?? json['id'];
+
+      if (id is String && id.trim().isNotEmpty) {
+        return id.trim();
+      }
+
+      // Upload thành công nhưng Backend không trả ID.
+      // Màn hình ứng tuyển sẽ tải lại danh sách CV
+      // và cho người dùng chọn thủ công.
+      return null;
     } on TimeoutException {
       throw const ApiException(
-        'Tải CV lên quá thời gian.',
+        'Tải CV lên quá thời gian. '
+        'Hãy kiểm tra kho CV trước khi tải lại.',
       );
     } on http.ClientException {
       throw const ApiException(
@@ -234,7 +295,6 @@ class CvApi {
     }
   }
 
-
   // ======================================
   // LẤY NỘI DUNG PDF ĐÃ TẢI LÊN
   // ======================================
@@ -296,5 +356,4 @@ class CvApi {
       );
     }
   }
-
 }

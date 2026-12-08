@@ -5,6 +5,8 @@ import '../../../auth/data/auth_api.dart';
 import '../../data/job_api.dart';
 import '../../data/job_model.dart';
 import '../../widgets/apply_job_sheet.dart';
+import '../../data/saved_jobs_controller.dart';
+import '../../widgets/saved_job_button.dart';
 import 'candidate_company_detail_screen.dart';
 
 class JobDetailScreen extends StatefulWidget {
@@ -13,6 +15,8 @@ class JobDetailScreen extends StatefulWidget {
 
   final AuthSession session;
   final VoidCallback onOpenCv;
+  final bool canApply;
+  final SavedJobsController? savedJobs;
 
   const JobDetailScreen({
     super.key,
@@ -20,7 +24,23 @@ class JobDetailScreen extends StatefulWidget {
     required this.onBack,
     required this.session,
     required this.onOpenCv,
+    this.canApply = true,
+    this.savedJobs,
   });
+
+  static Future<void> open(BuildContext context, {required String jobId, required AuthSession session, required bool canApply, required VoidCallback onOpenCv, SavedJobsController? savedJobs}) async {
+    final navigator = Navigator.of(context);
+    final origin = ModalRoute.of(context);
+    await navigator.push(MaterialPageRoute<void>(builder: (routeContext) => Scaffold(
+      body: SafeArea(child: JobDetailScreen(jobId: jobId, session: session, canApply: canApply, savedJobs: canApply ? savedJobs : null,
+        onBack: () => Navigator.of(routeContext).pop(),
+        onOpenCv: () {
+          if (origin != null && origin.isActive) navigator.popUntil((route) => identical(route, origin));
+          onOpenCv();
+        },
+      )),
+    )));
+  }
 
   @override
   State<JobDetailScreen> createState() => _JobDetailScreenState();
@@ -141,20 +161,26 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   TextButton.icon(
                     onPressed: widget.onBack,
                     icon: const Icon(Icons.arrow_back_rounded),
-                    label: const Text('Quay lại khám phá'),
+                    label: const Text('Quay lại'),
                   ),
                   const SizedBox(height: 14),
                   _header(job),
                   const SizedBox(height: 13),
+                  Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => CandidateCompanyDetailScreen(jobId: job.id),
+                        builder: (_) => CandidateCompanyDetailScreen(jobId: job.id,
+                          candidateToken: widget.canApply ? widget.session.accessToken : null,
+                          savedJobs: widget.canApply ? widget.savedJobs : null,
+                          onOpenJob: (id) => JobDetailScreen.open(context, jobId: id, session: widget.session, canApply: widget.canApply, onOpenCv: widget.onOpenCv, savedJobs: widget.savedJobs)),
                       ),
                     ),
                     icon: const Icon(Icons.apartment_rounded),
                     label: const Text('Xem hồ sơ công ty'),
                   ),
+                  if (widget.canApply && widget.savedJobs != null) SavedJobButton(controller: widget.savedJobs!, jobId: job.id),
+                  ]),
                   const SizedBox(height: 20),
                   if (wide)
                     Row(
@@ -337,7 +363,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               const SizedBox(height: 18),
               _fact(Icons.event_outlined, 'Hạn ứng tuyển', job.deadlineLabel),
               const SizedBox(height: 23),
-              SizedBox(
+              if (widget.canApply) SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
                   onPressed: () async {
@@ -346,6 +372,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       isScrollControlled: true,
                       useSafeArea: true,
                       backgroundColor: Colors.transparent,
+                      isDismissible: false,
+                      enableDrag: false,
                       builder: (sheetContext) {
                         return ApplyJobSheet(
                           job: job,
@@ -371,12 +399,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   icon: const Icon(Icons.send_rounded, size: 18),
                   label: const Text('Ứng tuyển ngay'),
                 ),
-              ),
+              ) else const Text('Chế độ xem dành cho nhà tuyển dụng. Không thể ứng tuyển.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             ],
           ),
         ),
         const SizedBox(height: 15),
-        Container(
+        if (widget.canApply) Container(
           width: double.infinity,
           padding: const EdgeInsets.all(19),
           decoration: BoxDecoration(
@@ -400,8 +428,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               Text(
                 'Hãy đọc kỹ yêu cầu và chuẩn bị '
                 'CV phù hợp với vị trí. '
-                'Chức năng nộp CV trực tiếp sẽ '
-                'được kết nối ở Bước 16C.',
+                'Bạn có thể chọn CV có sẵn hoặc tải CV PDF mới.',
                 style: TextStyle(
                   color: AppColors.muted,
                   height: 1.6,

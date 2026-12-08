@@ -1,17 +1,15 @@
-
 import { Schema, model, Types } from "mongoose";
 
 // ======================================
 // CÁC GIÁ TRỊ ĐƯỢC CHO PHÉP
 // ======================================
 
-
 export const REPORT_TARGET_TYPES = [
   "job",
   "company",
   "candidate",
+  "company_review",
 ] as const;
-
 
 export const REPORT_REASONS = [
   "spam",
@@ -47,6 +45,14 @@ export interface IReport {
   targetType: ReportTargetType;
   targetId: Types.ObjectId;
 
+  // Bản chụp nhận xét tại thời điểm gửi báo cáo (chỉ Admin xem).
+  reviewSnapshot?: {
+    companyId: Types.ObjectId;
+    rating: number;
+    comment: string;
+    updatedAt: Date;
+  };
+
   reason: ReportReason;
   description: string;
 
@@ -63,6 +69,12 @@ export interface IReport {
 // ======================================
 // MONGOOSE SCHEMA
 // ======================================
+const reviewSnapshotSchema = new Schema({
+  companyId: { type: Schema.Types.ObjectId, required: true },
+  rating: { type: Number, required: true, min: 1, max: 5 },
+  comment: { type: String, default: "", maxlength: 1500 },
+  updatedAt: { type: Date, required: true },
+}, { _id: false });
 
 const reportSchema = new Schema<IReport>(
   {
@@ -85,6 +97,8 @@ const reportSchema = new Schema<IReport>(
       required: true,
       immutable: true,
     },
+
+    reviewSnapshot: { type: reviewSnapshotSchema, default: undefined, immutable: true },
 
     reason: {
       type: String,
@@ -132,8 +146,7 @@ const reportSchema = new Schema<IReport>(
   }
 );
 
-// Một tài khoản chỉ gửi một báo cáo
-// cho cùng một công ty hoặc tin tuyển dụng.
+// Một tài khoản chỉ gửi một báo cáo cho cùng một đối tượng (tin, công ty, ứng viên hoặc đánh giá).
 reportSchema.index(
   {
     reporterId: 1,

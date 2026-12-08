@@ -45,6 +45,8 @@ import adminCategoryConsoleRoutes from "./routes/adminCategoryConsole.routes";
 
 // BỔ SUNG MỚI: API hồ sơ và hình ảnh công ty
 import companyMediaRoutes from "./routes/companyMedia.routes";
+import adminDashboardChartsRoutes from "./routes/adminDashboardCharts.routes";
+import savedJobRoutes from "./routes/savedJob.routes";
 
 const app = express();
 
@@ -191,6 +193,13 @@ app.use(
   "/api/admin/category-console",
   adminCategoryConsoleRoutes
 );
+// API thống kê biểu đồ Admin
+app.use(
+  "/api/admin/dashboard",
+  adminDashboardChartsRoutes
+);
+// Việc làm đã lưu của ứng viên
+app.use("/api/saved-jobs", savedJobRoutes);
 
 // Xử lý API không tồn tại
 app.use("/api", apiNotFound);

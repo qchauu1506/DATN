@@ -1,5 +1,7 @@
-
 import { Router } from "express";
+import type { Request, Response } from "express";
+import jobMediaRoutes from "./jobMedia.routes";
+import { JobMedia } from "../models/jobMedia.model";
 
 import {
   authenticate,
@@ -20,48 +22,38 @@ import {
 
 const router = Router();
 
+// Ảnh tùy chọn của tin tuyển dụng.
+router.use(jobMediaRoutes);
+
 // ======================================
 // API CÔNG KHAI
 // ======================================
-
-// Danh sách việc làm
 router.get("/", getPublicList);
 
 // ======================================
 // API DÀNH CHO RECRUITER
 // ======================================
+const recruiterOnly = [authenticate, authorizeRoles("recruiter")];
 
-const recruiterOnly = [
-  authenticate,
-  authorizeRoles("recruiter"),
-];
-
-// Danh sách tin của Recruiter
 router.get("/mine", recruiterOnly, getMine);
-
-// Xem chi tiết tin của Recruiter
 router.get("/mine/:id", recruiterOnly, getMineById);
-
-// Tạo bản nháp
 router.post("/", recruiterOnly, create);
-
-// Sửa tin
 router.patch("/:id", recruiterOnly, update);
 
-// Xuất bản tin
+// Dùng cho cả đăng nháp lẫn đăng lại tin đã đóng.
+// Quy tắc cụ thể nằm ở service.publishJob().
 router.patch("/:id/publish", recruiterOnly, publish);
-
-// Đóng tin
 router.patch("/:id/close", recruiterOnly, close);
+router.delete("/:id", recruiterOnly, async (req: Request, res: Response): Promise<void> => {
+  await removeDraft(req, res);
+  // Chỉ dọn ảnh sau khi xóa bản nháp thành công.
+  if (res.statusCode >= 200 && res.statusCode < 300 && typeof req.params.id === "string") {
+    try { await JobMedia.deleteOne({ jobId: req.params.id }); }
+    catch (error) { console.error("Cleanup deleted job cover:", error); }
+  }
+});
 
-// Xóa bản nháp
-router.delete("/:id", recruiterOnly, removeDraft);
-
-// ======================================
-// CHI TIẾT VIỆC LÀM CÔNG KHAI
-// ======================================
-
-// Đặt cuối cùng để tránh nhầm với /mine
+// Đặt cuối cùng để tránh nhầm với /mine.
 router.get("/:id", getPublicDetail);
 
 export default router;

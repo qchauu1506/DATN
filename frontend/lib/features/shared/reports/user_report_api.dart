@@ -51,6 +51,7 @@ class MyReport {
         'job' => 'Tin tuyển dụng',
         'company' => 'Công ty',
         'candidate' => 'Ứng viên',
+        'company_review' => 'Đánh giá công ty',
         _ => 'Đối tượng khác',
       };
 
@@ -136,13 +137,15 @@ class UserReportApi {
     if (role == 'candidate' && !const ['job', 'company'].contains(targetType)) {
       throw const UserReportException('Ứng viên chỉ báo cáo tin tuyển dụng hoặc công ty ở bước này.');
     }
-    if (role == 'recruiter' && (targetType != 'candidate' || (applicationId ?? '').isEmpty)) {
+    if (role == 'recruiter' && targetType != 'company_review' &&
+        (targetType != 'candidate' || (applicationId ?? '').isEmpty)) {
       throw const UserReportException('Cần chọn ứng viên đã nộp hồ sơ vào tin của bạn.');
     }
-    final path = role == 'candidate'
+    final generalReport = role == 'candidate' || targetType == 'company_review';
+    final path = generalReport
         ? '/api/reports'
         : '/api/recruiter/violation-reports/candidate';
-    final body = role == 'candidate'
+    final body = generalReport
         ? <String, dynamic>{
             'targetType': targetType,
             'targetId': targetId,
@@ -160,9 +163,8 @@ class UserReportApi {
   }
 
   Future<MyReportPage> getMine({int page = 1, int limit = 10}) async {
-    final path = role == 'candidate'
-        ? '/api/reports/me'
-        : '/api/recruiter/violation-reports/me';
+    // API chung trả mọi báo cáo của tài khoản, gồm ứng viên và đánh giá.
+    const path = '/api/reports/me';
     final query = Uri(queryParameters: {
       'page': '$page', 'limit': '$limit',
     }).query;

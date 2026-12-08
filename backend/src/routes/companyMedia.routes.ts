@@ -10,11 +10,13 @@ import {
 import { Company } from "../models/company.model";
 import { Job } from "../models/job.model";
 import { CompanyMedia } from "../models/companyMedia.model";
+import companyReviewRoutes from "./companyReview.routes";
 
 // Không thay đổi model Company hiện tại.
 // Ảnh được lưu trong collection riêng.
 
 const router = Router();
+router.use("/reviews", companyReviewRoutes);
 
 const recruiterOnly = [
   authenticate,
@@ -270,7 +272,7 @@ router.get(
         status: { $ne: "suspended" },
       })
         .select(
-          "name industry description address website logoUrl"
+          "name industry description address website logoUrl companySize"
         )
         .exec();
 
@@ -294,7 +296,7 @@ router.get(
         applicationDeadline: { $gt: now },
       })
         .select(
-          "title location employmentType applicationDeadline"
+          "title location employmentType applicationDeadline salaryMin salaryMax salaryNegotiable"
         )
         .sort({ publishedAt: -1 })
         .limit(20)
@@ -310,6 +312,7 @@ router.get(
             description: company.description,
             address: company.address,
             website: company.website,
+            companySize: company.companySize,
             logoUrl: company.logoUrl ?? "",
             hasLogo: Boolean(media?.logoContentType),
             hasCover: Boolean(media?.coverContentType),
@@ -321,6 +324,9 @@ router.get(
             location: j.location,
             employmentType: j.employmentType,
             applicationDeadline: j.applicationDeadline,
+            salaryMin: j.salaryMin ?? null,
+            salaryMax: j.salaryMax ?? null,
+            salaryNegotiable: j.salaryNegotiable ?? false,
           })),
         },
       });
@@ -350,7 +356,7 @@ router.get(
         recruiterId: req.authUser!.id,
       })
         .select(
-          "name industry description address website logoUrl status"
+          "name industry description address website logoUrl status companySize"
         )
         .exec();
 
@@ -379,7 +385,7 @@ router.get(
               applicationDeadline: { $gt: now },
             })
               .select(
-                "title location employmentType applicationDeadline"
+                "title location employmentType applicationDeadline salaryMin salaryMax salaryNegotiable"
               )
               .sort({ publishedAt: -1 })
               .limit(20)
@@ -395,6 +401,7 @@ router.get(
             description: company.description,
             address: company.address,
             website: company.website,
+            companySize: company.companySize,
             status: company.status,
             logoUrl: company.logoUrl ?? "",
             hasLogo: Boolean(media?.logoContentType),
@@ -407,6 +414,9 @@ router.get(
             location: j.location,
             employmentType: j.employmentType,
             applicationDeadline: j.applicationDeadline,
+            salaryMin: j.salaryMin ?? null,
+            salaryMax: j.salaryMax ?? null,
+            salaryNegotiable: j.salaryNegotiable ?? false,
           })),
         },
       });
@@ -426,6 +436,100 @@ router.get(
 // GET /api/company-media/:companyId/logo
 // GET /api/company-media/:companyId/cover
 // ======================================================
+
+// ======================================================
+// DANH BẠ CÔNG TY CÔNG KHAI - TÌM KIẾM THEO TÊN
+// ======================================================
+function publicPage(value: unknown, fallback: number, max: number): number | null {
+  if (value === undefined) return fallback;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 1 && n <= max ? n : null;
+}
+
+router.get("/public/companies", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const page = publicPage(req.query.page, 1, 100000);
+    const limit = publicPage(req.query.limit, 12, 50);
+    const raw = req.query.keyword;
+    if (page === null || limit === null || (raw !== undefined && (typeof raw !== "string" || raw.length > 150))) {
+      res.status(400).json({ success: false, message: "Bộ lọc công ty không hợp lệ." });
+      return;
+    }
+    const keyword = typeof raw === "string" ? raw.trim() : "";
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const filter = { status: { $ne: "suspended" as const }, ...(keyword ? { name: { $regex: escaped, $options: "i" } } : {}) };
+    const [companies, total] = await Promise.all([
+      Company.find(filter).select("name industry address companySize logoUrl").sort({ name: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).exec(),
+      Company.countDocuments(filter),
+    ]);
+    const ids = companies.map(c => c._id);
+    const [media, counts] = await Promise.all([
+      CompanyMedia.find({ companyId: { $in: ids } }).select("companyId logoContentType coverContentType").exec(),
+      Job.aggregate<{ _id: Types.ObjectId; count: number }>([
+        { $match: { companyId: { $in: ids }, status: "published", applicationDeadline: { $gt: new Date() } } },
+        { $group: { _id: "$companyId", count: { $sum: 1 } } },
+      ]),
+    ]);
+    const mediaMap = new Map(media.map(m => [String(m.companyId), m]));
+    const countMap = new Map(counts.map(c => [String(c._id), c.count]));
+    res.json({ success: true, data: {
+      companies: companies.map(c => ({ id: String(c._id), name: c.name, industry: c.industry, address: c.address, companySize: c.companySize, logoUrl: c.logoUrl ?? "", hasLogo: Boolean(mediaMap.get(String(c._id))?.logoContentType), hasCover: Boolean(mediaMap.get(String(c._id))?.coverContentType), jobCount: countMap.get(String(c._id)) ?? 0 })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    }});
+  } catch (error) {
+    console.error("Public company directory:", error);
+    res.status(500).json({ success: false, message: "Không tải được danh sách công ty." });
+  }
+});
+
+// Xem hồ sơ theo ID công ty, kể cả khi không có tin tuyển dụng.
+router.get("/public/company/:companyId", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = req.params.companyId;
+    const page = publicPage(req.query.page, 1, 100000);
+    const limit = publicPage(req.query.limit, 20, 50);
+    if (typeof id !== "string" || !isValidObjectId(id) || page === null || limit === null) {
+      res.status(400).json({ success: false, message: "Mã công ty hoặc phân trang không hợp lệ." });
+      return;
+    }
+    const company = await Company.findOne({ _id: new Types.ObjectId(id), status: { $ne: "suspended" } }).select("name industry description address website logoUrl companySize").exec();
+    if (!company) {
+      res.status(404).json({ success: false, message: "Công ty không còn hiển thị." });
+      return;
+    }
+    const filter = { companyId: company._id, status: "published" as const, applicationDeadline: { $gt: new Date() } };
+    const [media, jobs, total] = await Promise.all([
+      CompanyMedia.findOne({ companyId: company._id }).select("logoContentType coverContentType").exec(),
+      Job.find(filter).select("title location employmentType applicationDeadline salaryMin salaryMax salaryNegotiable").sort({ publishedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).exec(),
+      Job.countDocuments(filter),
+    ]);
+    res.json({ success: true, data: {
+      company: { id: String(company._id), name: company.name, industry: company.industry, description: company.description, address: company.address, website: company.website, companySize: company.companySize, logoUrl: company.logoUrl ?? "", hasLogo: Boolean(media?.logoContentType), hasCover: Boolean(media?.coverContentType) },
+      jobs: jobs.map(j => ({ id: String(j._id), title: j.title, location: j.location, employmentType: j.employmentType, applicationDeadline: j.applicationDeadline, salaryMin: j.salaryMin ?? null, salaryMax: j.salaryMax ?? null, salaryNegotiable: j.salaryNegotiable ?? false })),
+      jobsPagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    }});
+  } catch (error) {
+    console.error("Public company by id:", error);
+    res.status(500).json({ success: false, message: "Không tải được công ty." });
+  }
+});
+
+// Logo theo ID tin, dùng cho card công khai. Không chuyển hướng ra URL ngoài.
+router.get("/public/job-logo/:jobId", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = req.params.jobId;
+    if (typeof id !== "string" || !isValidObjectId(id)) { res.status(400).end(); return; }
+    const job = await Job.findOne({ _id: new Types.ObjectId(id), status: "published", applicationDeadline: { $gt: new Date() } }).select("companyId").exec();
+    if (!job) { res.status(404).end(); return; }
+    const [company, media] = await Promise.all([
+      Company.exists({ _id: job.companyId, status: { $ne: "suspended" } }),
+      CompanyMedia.findOne({ companyId: job.companyId }).select("logoContentType").exec(),
+    ]);
+    if (!company || !media?.logoContentType) { res.status(404).end(); return; }
+    res.redirect(302, `/api/company-media/${String(job.companyId)}/logo`);
+  } catch (error) { console.error("Public job logo:", error); res.status(500).end(); }
+});
 
 router.get(
   "/:companyId/:kind",

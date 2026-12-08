@@ -1,5 +1,9 @@
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import '../../../shared/data/job_cover_api.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/data/auth_api.dart';
@@ -53,6 +57,16 @@ class _RecruiterJobEditorScreenState
   String? _error;
 
   bool get _editing => widget.job != null;
+
+  final _coverApi = JobCoverApi();
+  Uint8List? _storedCover;
+  Uint8List? _newCover;
+  bool _removeCover = false;
+  bool _loadingCover = false;
+  bool _pickingCover = false;
+  String? _coverError;
+  bool get _coverChanged => _newCover != null || _removeCover;
+
 
   static const _workplaceOptions = {
     'onsite': 'Tại văn phòng',
@@ -122,6 +136,7 @@ class _RecruiterJobEditorScreenState
     }
 
     _loadCategories();
+    if (job != null) _loadCover(job.id);
   }
 
   @override
@@ -348,8 +363,93 @@ class _RecruiterJobEditorScreenState
     );
   }
 
+  Future<void> _loadCover(String id) async {
+    setState(() { _loadingCover = true; _coverError = null; });
+    try {
+      final bytes = await _coverApi.getCover(id, token: widget.accessToken);
+      if (!mounted) return;
+      setState(() => _storedCover = bytes);
+    } catch (error) {
+      if (mounted) setState(() => _coverError = 'Không tải được ảnh hiện tại: $error');
+    } finally {
+      if (mounted) setState(() => _loadingCover = false);
+    }
+  }
+
+  Future<void> _pickCover() async {
+    if (_saving || _pickingCover || _loadingCover) return;
+    setState(() { _pickingCover = true; _coverError = null; });
+    try {
+      final selected = await FilePicker.pickFiles(
+        type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+        withData: true, allowMultiple: false,
+      );
+      if (!mounted || selected == null || selected.files.isEmpty) return;
+      final file = selected.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || file.size > JobCoverApi.maxBytes || bytes.length > JobCoverApi.maxBytes || JobCoverApi.mimeFor(bytes) == null) {
+        throw const ApiException('Chỉ nhận ảnh JPG, PNG hoặc WebP hợp lệ, tối đa 2 MB.');
+      }
+      setState(() { _newCover = bytes; _removeCover = false; });
+    } catch (error) {
+      if (mounted) setState(() => _coverError = error.toString());
+    } finally {
+      if (mounted) setState(() => _pickingCover = false);
+    }
+  }
+
+  Future<void> _saveCover(String id) async {
+    final bytes = _newCover;
+    if (bytes != null) {
+      await _coverApi.upload(id: id, token: widget.accessToken, bytes: bytes);
+      _storedCover = bytes;
+    } else if (_removeCover) {
+      await _coverApi.remove(id: id, token: widget.accessToken);
+      _storedCover = null;
+    }
+    _newCover = null;
+    _removeCover = false;
+  }
+
+  Widget _coverSection() {
+    final bytes = _removeCover ? null : _newCover ?? _storedCover;
+    final enabled = !_saving && !_pickingCover && !_loadingCover;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: AspectRatio(aspectRatio: 3,
+            child: ColoredBox(color: AppColors.lightBlue,
+              child: _loadingCover || _pickingCover
+                ? const Center(child: CircularProgressIndicator())
+                : bytes != null
+                  ? Image.memory(bytes, width: double.infinity, fit: BoxFit.cover, alignment: Alignment.center, errorBuilder: (_, __, ___) => const Center(child: Text('Không thể xem trước ảnh.')))
+                  : const Center(child: Icon(Icons.wallpaper_outlined, size: 36, color: AppColors.blue)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text('Ảnh quảng bá (không bắt buộc)', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, fontSize: 14)),
+        const SizedBox(height: 6),
+        const Text('JPG, PNG, WebP · Tối đa 2 MB · Khuyến nghị 1200 × 400 px. Ảnh chỉ được lưu khi bạn lưu hoặc đăng tin.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(onPressed: enabled ? _pickCover : null, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(bytes == null ? 'Chọn ảnh' : 'Đổi ảnh')),
+          if (bytes != null) TextButton.icon(onPressed: enabled ? () => setState(() { _newCover = null; _removeCover = _storedCover != null; _coverError = null; }) : null, icon: const Icon(Icons.delete_outline), label: const Text('Xóa ảnh')),
+          if (_coverChanged) TextButton(onPressed: enabled ? () => setState(() { _newCover = null; _removeCover = false; _coverError = null; }) : null, child: const Text('Hoàn tác')),
+          if (_coverError != null && (widget.job?.id ?? _createdDraftId) != null && !_coverChanged) TextButton(onPressed: enabled ? () => _loadCover((widget.job?.id ?? _createdDraftId)!) : null, child: const Text('Tải lại ảnh')),
+        ]),
+        if (_coverError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_coverError!, style: const TextStyle(color: Color(0xFFB65261)))),
+        if (_coverChanged) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Thay đổi ảnh chưa lưu.', style: TextStyle(color: AppColors.blue, fontSize: 12))),
+      ]),
+    );
+  }
+
   Future<void> _save({required bool publish}) async {
-    if (_saving || _loadingCategories ||
+    if (_saving || _loadingCategories || _loadingCover || _pickingCover ||
         !_formKey.currentState!.validate()) return;
 
     if (_createdWithoutId) {
@@ -402,7 +502,7 @@ class _RecruiterJobEditorScreenState
         if (id == null) {
           // Backend có thể đã lưu thành công, không tự gửi POST lần nữa.
           _createdWithoutId = true;
-          if (!publish) {
+          if (!publish && !_coverChanged) {
             if (mounted) Navigator.of(context).pop(true);
             return;
           }
@@ -411,6 +511,15 @@ class _RecruiterJobEditorScreenState
         }
       } else {
         await _api.saveJob(data: data, jobId: id);
+      }
+
+      // Phải có ID tin trước khi lưu ảnh. Nếu ảnh lỗi, giữ ID để thử lại.
+      if (_coverChanged) {
+        try {
+          await _saveCover(id);
+        } catch (error) {
+          throw ApiException('Nội dung tin đã lưu, nhưng chưa lưu được ảnh: $error. Hãy thử lưu lại hoặc bỏ thay đổi ảnh.');
+        }
       }
 
       if (publish && widget.job?.status != 'published') {
@@ -487,6 +596,9 @@ class _RecruiterJobEditorScreenState
                         height: 1.6,
                       ),
                     ),
+
+                    _heading('Ảnh quảng bá tin tuyển dụng', Icons.image_outlined),
+                    _coverSection(),
 
                     _heading(
                       'Thông tin cơ bản',
@@ -691,12 +803,12 @@ class _RecruiterJobEditorScreenState
                             ? 'Đăng lại'
                             : _editing ? 'Xuất bản' : 'Đăng ngay';
                         final saveButton = OutlinedButton.icon(
-                          onPressed: _saving ? null : () => _save(publish: false),
+                          onPressed: (_saving || _loadingCover || _pickingCover) ? null : () => _save(publish: false),
                           icon: const Icon(Icons.save_outlined),
                           label: Text(_saving ? 'Đang xử lý...' : saveLabel),
                         );
                         final publishButton = FilledButton.icon(
-                          onPressed: _saving ? null : () => _save(publish: true),
+                          onPressed: (_saving || _loadingCover || _pickingCover) ? null : () => _save(publish: true),
                           icon: const Icon(Icons.publish_rounded),
                           label: Text(_saving ? 'Đang xử lý...' : publishLabel),
                         );

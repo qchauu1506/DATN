@@ -185,10 +185,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
 
   Future<void> _updateReport(AdminViolationReport report) async {
     if (_busy) return;
-    final selectedStart = const ['reviewing', 'resolved', 'dismissed']
-            .contains(report.status)
-        ? report.status
-        : 'reviewing';
+    final selectedStart = report.status == 'pending' ? 'reviewing' : 'resolved';
     String status = selectedStart;
     String note = report.adminNote;
     String? validation;
@@ -205,10 +202,10 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                 initialValue: status,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Trạng thái mới'),
-                items: const [
-                  DropdownMenuItem(value: 'reviewing', child: Text('Đang xem xét')),
-                  DropdownMenuItem(value: 'resolved', child: Text('Đã giải quyết')),
-                  DropdownMenuItem(value: 'dismissed', child: Text('Đã bác bỏ')),
+                items: [
+                  if (report.status == 'pending') const DropdownMenuItem(value: 'reviewing', child: Text('Đang xem xét')),
+                  const DropdownMenuItem(value: 'resolved', child: Text('Đã giải quyết')),
+                  const DropdownMenuItem(value: 'dismissed', child: Text('Đã bác bỏ')),
                 ],
                 onChanged: (value) {
                   if (value != null) setDialogState(() => status = value);
@@ -240,8 +237,8 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
             ),
             FilledButton(
               onPressed: () {
-                if (note.trim().length < 5) {
-                  setDialogState(() => validation = 'Ghi chú tối thiểu 5 ký tự.');
+                if (status != 'reviewing' && note.trim().length < 10) {
+                  setDialogState(() => validation = 'Ghi chú kết thúc tối thiểu 10 ký tự.');
                   return;
                 }
                 Navigator.pop(dialogContext, {
@@ -340,7 +337,67 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
     }
   }
 
-  Widget _actions(AdminViolationReport report) {
+  Future<void> _moderateReview(AdminViolationReportDetail info) async {
+    if (_busy) return;
+    final status = info.target['status']?.toString();
+    final version = info.target['updatedAt']?.toString() ?? '';
+    if (!const ['visible', 'hidden'].contains(status) || version.isEmpty) return;
+    final hide = status == 'visible';
+    String reason = '';
+    String? validation;
+    final confirmed = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(hide ? 'Ẩn đánh giá vi phạm?' : 'Khôi phục đánh giá?'),
+          content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(hide
+                ? 'Đánh giá sẽ không còn hiển thị hoặc được tính vào điểm trung bình. Chỉ ẩn khi có căn cứ vi phạm, không phải vì số sao thấp.'
+                : 'Đánh giá sẽ được hiển thị và tính lại vào điểm trung bình.'),
+              const SizedBox(height: 14),
+              TextFormField(maxLines: 4, maxLength: 1000,
+                decoration: InputDecoration(labelText: 'Lý do kiểm duyệt', errorText: validation),
+                onChanged: (v) => reason = v),
+            ],
+          ))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Hủy')),
+            FilledButton(onPressed: () {
+              if (reason.trim().length < 10) {
+                setDialogState(() => validation = 'Nhập ít nhất 10 ký tự.');
+                return;
+              }
+              Navigator.pop(dialogContext, reason.trim());
+            }, child: Text(hide ? 'Xác nhận ẩn' : 'Khôi phục')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == null || !mounted) return;
+    setState(() { _busy = true; _error = null; _notice = null; });
+    try {
+      await _reportsApi.moderateReview(reviewId: info.report.targetId,
+        status: hide ? 'hidden' : 'visible', reason: confirmed,
+        expectedUpdatedAt: version);
+      if (!mounted) return;
+      _changed = true;
+      _reload();
+      setState(() => _notice = hide
+        ? 'Đã ẩn đánh giá. Hãy cập nhật trạng thái báo cáo nếu chưa kết thúc.'
+        : 'Đã khôi phục đánh giá. Trạng thái báo cáo không thay đổi.');
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _actions(AdminViolationReportDetail info) {
+    final report = info.report;
+    final isReview = report.targetType == 'company_review';
+    final reviewStatus = info.target['status']?.toString();
     return _panel(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -348,7 +405,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
         const SizedBox(height: 17),
         LayoutBuilder(builder: (context, constraints) {
           final actions = <Widget>[
-            OutlinedButton.icon(
+            if (!isReview) OutlinedButton.icon(
               onPressed: _busy || report.targetId.isEmpty ? null
                   : () => _openTarget(report),
               icon: const Icon(Icons.visibility_outlined),
@@ -365,8 +422,15 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                 ),
                 label: const Text('Gỡ tin vi phạm'),
               ),
+            if (isReview && const ['visible', 'hidden'].contains(reviewStatus))
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _moderateReview(info),
+                icon: Icon(reviewStatus == 'visible' ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                label: Text(reviewStatus == 'visible' ? 'Ẩn đánh giá' : 'Khôi phục đánh giá'),
+                style: OutlinedButton.styleFrom(foregroundColor: reviewStatus == 'visible' ? const Color(0xFFC35464) : const Color(0xFF25856D)),
+              ),
             FilledButton.icon(
-              onPressed: _busy ? null : () => _updateReport(report),
+              onPressed: _busy || const ['resolved', 'dismissed'].contains(report.status) ? null : () => _updateReport(report),
               icon: const Icon(Icons.task_alt_rounded),
               label: const Text('Cập nhật xử lý'),
             ),
@@ -446,7 +510,22 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                   _field('Mã đối tượng', _display(report.targetId),
                     selectable: true),
                   if (info.target['status'] != null)
-                    _field('Trạng thái đối tượng', _display(info.target['status'])),
+                    _field('Trạng thái đối tượng', report.targetType == 'company_review'
+                      ? (switch (info.target['status']) { 'visible' => 'Đang hiển thị', 'hidden' => 'Đã ẩn', _ => 'Không còn tồn tại' })
+                      : _display(info.target['status'])),
+                  if (report.targetType == 'company_review') ...[
+                    _field('Số sao hiện tại', _display(info.target['rating'])),
+                    _field('Nhận xét hiện tại', _display(info.target['comment'], fallback: 'Không có nhận xét'), selectable: true),
+                    _field('Cập nhật đánh giá', _date(DateTime.tryParse('${info.target['updatedAt']}'))),
+                    if (info.target['reportedRating'] != null) ...[
+                      const Divider(height: 30),
+                      _field('Số sao lúc báo cáo', _display(info.target['reportedRating'])),
+                      _field('Nhận xét lúc báo cáo', _display(info.target['reportedComment'], fallback: 'Không có nhận xét'), selectable: true),
+                      _field('Phiên bản lúc báo cáo', _date(DateTime.tryParse('${info.target['reportedUpdatedAt']}'))),
+                    ],
+                    if (info.target['moderationReason']?.toString().isNotEmpty == true)
+                      _field('Lý do kiểm duyệt gần nhất', _display(info.target['moderationReason'])),
+                  ],
                 ],
               )),
             ];
@@ -474,7 +553,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
             ],
           )),
           const SizedBox(height: 16),
-          _actions(report),
+          _actions(info),
           const SizedBox(height: 30),
         ]),
       ))],
