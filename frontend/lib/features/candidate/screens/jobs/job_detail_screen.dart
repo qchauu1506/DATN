@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/data/auth_api.dart';
@@ -55,6 +56,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant JobDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.jobId != widget.jobId) _load();
   }
 
   void _load() {
@@ -122,12 +129,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   Widget _content(JobModel job) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SalioContent(maxWidth: 1100, padding: const EdgeInsets.fromLTRB(20, 8, 20, 8), child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded), label: const Text('Quay lại')))),
+        SalioContent(maxWidth: 1100,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+          child: _header(job)),
+        SalioContent(maxWidth: 1100, child: LayoutBuilder(builder: (context, constraints) {
               final wide = constraints.maxWidth >= 780;
 
               final main = Column(
@@ -158,14 +167,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextButton.icon(
-                    onPressed: widget.onBack,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    label: const Text('Quay lại'),
-                  ),
-                  const SizedBox(height: 14),
-                  _header(job),
-                  const SizedBox(height: 13),
                   Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
@@ -200,60 +201,48 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 ],
               );
             },
-          ),
-        ),
-      ),
+          )),
+      ]),
     );
   }
 
+  // Nền cố định theo màu cũ, không dùng ảnh bìa do Recruiter tải lên.
   Widget _header(JobModel job) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(26),
+      constraints: const BoxConstraints(minHeight: 195),
+      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 26),
+      alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFF244F9D), Color(0xFF689EEA)],
         ),
         borderRadius: BorderRadius.circular(27),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'SALIO · CƠ HỘI NGHỀ NGHIỆP',
-            style: TextStyle(
-              color: Color(0xFFDDEAFF),
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.3,
-            ),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            job.title,
-            style: const TextStyle(
-              color: Colors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 780),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('SALIO · CƠ HỘI NGHỀ NGHIỆP', style: TextStyle(
+              color: Color(0xFFDDEAFF), fontSize: 11,
+              fontWeight: FontWeight.w800, letterSpacing: 1.3)),
+            const SizedBox(height: 15),
+            Text(job.title, style: const TextStyle(color: Colors.white,
               fontSize: 27,
-              fontWeight: FontWeight.w800,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            job.companyName,
-            style: const TextStyle(color: Color(0xFFE5F0FF), fontSize: 15),
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+              fontWeight: FontWeight.w800, height: 1.2)),
+            const SizedBox(height: 10),
+            Text(job.companyName, style: const TextStyle(color: Color(0xFFE5F0FF),
+              fontSize: 15)),
+            const SizedBox(height: 20),
+            Wrap(spacing: 8, runSpacing: 8, children: [
               _headerTag(Icons.location_on_outlined, job.location),
               _headerTag(Icons.work_outline_rounded, job.employmentLabel),
               _headerTag(Icons.laptop_mac_rounded, job.workplaceLabel),
-            ],
-          ),
-        ],
+            ]),
+          ],
+        ),
       ),
     );
   }

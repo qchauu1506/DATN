@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../data/candidate_api.dart';
+import '../../widgets/candidate_page_banner.dart';
 
 class CandidateApplicationsScreen extends StatefulWidget {
   final String accessToken;
@@ -192,181 +194,99 @@ class _CandidateApplicationsScreenState
     }
   }
 
+  // Dialog cuộn trong Navigator nội dung: navbar chính không bị thay thế.
   void _showDetails(Map<String, dynamic> app) {
-    final history = app['statusHistory'] is List
-        ? app['statusHistory'] as List
-        : <dynamic>[];
-
-    final contactRaw = app['contactSnapshot'];
-    final contact = contactRaw is Map
-        ? Map<String, dynamic>.from(contactRaw)
-        : <String, dynamic>{};
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => FractionallySizedBox(
-        heightFactor: 0.80,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Chi tiết đơn ứng tuyển',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text(
-                _read(app['jobTitle']),
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.blueDark,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _read(app['companyName']),
-                style: const TextStyle(color: AppColors.muted),
-              ),
-              const SizedBox(height: 22),
-              _detail('CV đã gửi', _read(app['cvTitle'])),
-
-              if (contact.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'Thông tin đã gửi nhà tuyển dụng',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _detail('Họ và tên', _read(contact['fullName'])),
-                _detail('Email', _read(contact['email'])),
-                _detail('Điện thoại', _read(contact['phone'])),
-                _detail('Nơi làm việc', _read(contact['targetLocation'])),
-                const SizedBox(height: 15),
-              ],
-
-              _detail('Ngày nộp', _date(app['createdAt'])),
-              _detail(
-                'Trạng thái',
-                _statuses[_read(app['status'])] ?? _read(app['status']),
-              ),
-              const SizedBox(height: 17),
-              const Text(
-                'Thư giới thiệu',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 9),
-              Text(
-                _read(app['coverLetter']).isEmpty
-                    ? 'Không có thư giới thiệu.'
-                    : _read(app['coverLetter']),
-                style: const TextStyle(color: AppColors.muted, height: 1.7),
-              ),
-              const SizedBox(height: 26),
-              const Text(
-                'Tiến trình xử lý',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
+    final history = app['statusHistory'] is List ? app['statusHistory'] as List : <dynamic>[];
+    final rawContact = app['contactSnapshot'];
+    final contact = rawContact is Map ? Map<String, dynamic>.from(rawContact) : <String, dynamic>{};
+    final status = _read(app['status']);
+    final color = _statusColor(status);
+    final coverLetter = _read(app['coverLetter']);
+    showDialog<void>(context: context, useRootNavigator: false,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(width: 840, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(22, 14, 14, 12), child: Row(children: [
+            const Icon(Icons.description_outlined, color: AppColors.blue), const SizedBox(width: 10),
+            const Expanded(child: Text('Chi tiết đơn ứng tuyển', style: TextStyle(color: AppColors.navy, fontSize: 20, fontWeight: FontWeight.w800))),
+            IconButton(tooltip: 'Đóng', onPressed: () => Navigator.of(dialogContext).pop(), icon: const Icon(Icons.close_rounded)),
+          ])),
+          const Divider(height: 1, color: AppColors.border),
+          Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFDCEBFC), Color(0xFFE5DFF8)]), borderRadius: BorderRadius.circular(20)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('SALIO  /  HỒ SƠ ĐÃ GỬI', style: TextStyle(color: AppColors.blueDark, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10), Text(_read(app['jobTitle']), style: const TextStyle(color: AppColors.navy, fontSize: 25, fontWeight: FontWeight.w800, height: 1.25)),
+                const SizedBox(height: 6), Text(_read(app['companyName']), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+                const SizedBox(height: 14), Wrap(spacing: 10, runSpacing: 8, children: [
+                  _detailPill(Icons.schedule_outlined, 'Nộp: ${_date(app['createdAt'])}', AppColors.blueDark),
+                  _detailPill(Icons.flag_outlined, _statuses[status] ?? status, color),
+                ]),
+              ])),
+            const SizedBox(height: 16),
+            _detailSection(Icons.description_outlined, 'Hồ sơ ứng tuyển', _detailGrid([
+              ('CV đã gửi', _read(app['cvTitle'])), ('Ngày nộp', _date(app['createdAt'])),
+            ])),
+            if (contact.isNotEmpty) ...[
               const SizedBox(height: 14),
-              if (history.isEmpty)
-                const Text('Chưa có lịch sử cập nhật.')
-              else
-                for (final raw in history)
-                  if (raw is Map)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.check_circle_outline,
-                            color: AppColors.blue,
-                            size: 21,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _statuses[_read(raw['status'])] ??
-                                      _read(raw['status']),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                                Text(
-                                  _date(raw['changedAt']),
-                                  style: const TextStyle(
-                                    color: AppColors.muted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+              _detailSection(Icons.badge_outlined, 'Thông tin đã gửi nhà tuyển dụng', _detailGrid([
+                ('Họ và tên', _read(contact['fullName'])), ('Email', _read(contact['email'])),
+                ('Điện thoại', _read(contact['phone'])), ('Nơi làm việc', _read(contact['targetLocation'])),
+              ])),
             ],
-          ),
-        ),
+            const SizedBox(height: 14),
+            _detailSection(Icons.mail_outline_rounded, 'Thư giới thiệu', SelectableText(
+              coverLetter.isEmpty ? 'Không có thư giới thiệu.' : coverLetter,
+              style: const TextStyle(color: AppColors.navy, height: 1.65))),
+            const SizedBox(height: 14),
+            _detailSection(Icons.history_rounded, 'Tiến trình xử lý', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (history.isEmpty) const Text('Chưa có lịch sử cập nhật.')
+              else for (final raw in history) if (raw is Map)
+                Padding(padding: const EdgeInsets.only(bottom: 13), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(width: 35, height: 35, decoration: BoxDecoration(color: const Color(0xFFE4ECFC), borderRadius: BorderRadius.circular(11)),
+                    child: Icon(Icons.check_circle_outline, color: _statusColor(_read(raw['status'])), size: 20)),
+                  const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_statuses[_read(raw['status'])] ?? _read(raw['status']), style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4), Text(_date(raw['changedAt']), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ])),
+                ])),
+            ])),
+          ]))),
+          const Divider(height: 1, color: AppColors.border),
+          Padding(padding: const EdgeInsets.all(14), child: Align(alignment: Alignment.centerRight,
+            child: FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Đóng chi tiết')))),
+        ])),
       ),
     );
   }
 
-  Widget _detail(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 115,
-            child: Text(label, style: const TextStyle(color: AppColors.muted)),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? 'Chưa cập nhật' : value,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _detailPill(IconData icon, String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .85), borderRadius: BorderRadius.circular(24)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: color), const SizedBox(width: 7), Flexible(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)))]),
+  );
+
+  Widget _detailSection(IconData icon, String title, Widget child) => Container(
+    padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(18)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFFE9E4FA), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: AppColors.blueDark, size: 20)), const SizedBox(width: 10), Expanded(child: Text(title, style: const TextStyle(color: AppColors.navy, fontSize: 16, fontWeight: FontWeight.w800)))]),
+      const SizedBox(height: 15), child,
+    ]),
+  );
+
+  Widget _detailGrid(List<(String, String)> fields) => LayoutBuilder(builder: (context, box) {
+    final width = box.maxWidth >= 480 ? (box.maxWidth - 12) / 2 : box.maxWidth;
+    return Wrap(spacing: 12, runSpacing: 12, children: [for (final f in fields)
+      SizedBox(width: width, child: Container(width: double.infinity, padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFFF3F6FD), borderRadius: BorderRadius.circular(12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(f.$1, style: const TextStyle(color: AppColors.muted, fontSize: 12)), const SizedBox(height: 6),
+        SelectableText(f.$2.isEmpty ? 'Chưa cập nhật' : f.$2, style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, height: 1.4)),
+      ]))),
+    ]);
+  });
 
   Widget _card(Map<String, dynamic> app) {
     final status = _read(app['status']);
@@ -387,9 +307,10 @@ class _CandidateApplicationsScreenState
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),
-        child: Row(
+        child: IntrinsicHeight(child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 5, height: 190, color: color),
+            Container(width: 5, color: color),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -454,14 +375,17 @@ class _CandidateApplicationsScreenState
                     Wrap(
                       spacing: 10,
                       runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                           onPressed: () => _showDetails(app),
                           icon: const Icon(Icons.visibility_outlined, size: 17),
                           label: const Text('Xem chi tiết'),
                         ),
                         if (canWithdraw)
                           TextButton.icon(
+                            style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                             onPressed: () => _withdraw(app),
                             icon: const Icon(Icons.undo_rounded, size: 17),
                             label: const Text('Rút đơn'),
@@ -469,6 +393,7 @@ class _CandidateApplicationsScreenState
 
                         if (status == 'withdrawn' || status == 'rejected')
                           FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                             onPressed: _read(app['jobId']).isEmpty
                                 ? null
                                 : () {
@@ -484,7 +409,7 @@ class _CandidateApplicationsScreenState
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -498,69 +423,33 @@ class _CandidateApplicationsScreenState
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.zero,
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Center(
+          SalioBannerSlot(child: CandidatePageBanner(
+                    imagePath: 'assets/images/applications_banner.jpg',
+                    eyebrow: 'SALIO  /  HÀNH TRÌNH NGHỀ NGHIỆP',
+                    title: 'Hành trình ứng tuyển',
+                    subtitle: 'Theo dõi từng cơ hội, xem tiến trình hồ sơ và chuẩn bị cho bước tiếp theo.',
+                    icon: Icons.mark_email_read_outlined,
+                    metric: _loading || _error != null ? '—' : '$_total',
+                    metricLabel: 'Đơn ứng tuyển',
+                    secondary: _loading ? 'Đang cập nhật hồ sơ...' : _error != null ? 'Không tải được dữ liệu.' : 'Đã tải ${_applications.length}/$_total hồ sơ',
+                    onRefresh: _load,
+                  )),
+
+          Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 950),
+              constraints: const BoxConstraints(maxWidth: 1200),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Hành trình ứng tuyển',
-                    style: TextStyle(
-                      fontSize: 27,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Theo dõi từng cơ hội bạn đã gửi hồ sơ.',
-                    style: TextStyle(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 22),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(23),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF315FC0), Color(0xFF85AAE8)],
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.mark_email_read_outlined,
-                          color: Colors.white,
-                          size: 39,
-                        ),
-                        const SizedBox(width: 17),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$_total đơn ứng tuyển',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const Text(
-                                'Dữ liệu từ tài khoản của bạn',
-                                style: TextStyle(color: Color(0xFFE5EFFF)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 21),
+                  
+                  Row(children: [
+                    const Expanded(child: Text('Hồ sơ của bạn', style: TextStyle(color: AppColors.navy, fontSize: 20, fontWeight: FontWeight.w800))),
+                    if (!_loading && _error == null) Flexible(child: Text('${visible.length} hồ sơ trong các trang đã tải', textAlign: TextAlign.end, style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+                  ]),
+                  const SizedBox(height: 12),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -619,7 +508,7 @@ class _CandidateApplicationsScreenState
                 ],
               ),
             ),
-          ),
+          )),
         ],
       ),
     );

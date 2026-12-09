@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_reports_api.dart';
 import 'admin_report_detail_screen.dart';
@@ -129,44 +130,20 @@ class _AdminReportsPanelState extends State<AdminReportsPanel> {
     );
   }
 
-  Widget _header() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF353A78), Color(0xFF7367BB)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 53,
-            height: 53,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(Icons.flag_outlined, color: Colors.white, size: 28),
-          ),
-          const SizedBox(width: 16),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Báo cáo vi phạm', style: TextStyle(
-                  color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800,
-                )),
-                SizedBox(height: 6),
-                Text('Tiếp nhận, xác minh và xử lý báo cáo từ người dùng.',
-                  style: TextStyle(color: Color(0xFFE6E6FF), height: 1.5)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _header() => SalioBanner(
+    pastel: true, mobileMinHeight: 145, imagePath: 'assets/images/admin_banner.jpg',
+    eyebrow: 'SALIO  /  QUẢN TRỊ HỆ THỐNG', title: 'Báo cáo vi phạm',
+    subtitle: 'Tiếp nhận, xác minh và xử lý báo cáo từ người dùng.',
+    trailing: MediaQuery.sizeOf(context).width < 900 ? null : Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .74), borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFC9C9E8))),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+        const Icon(Icons.flag_outlined, color: _purple, size: 28), const SizedBox(height: 8),
+        Text(_loading || _error != null ? '—' : '$_total', style: const TextStyle(color: _navy, fontSize: 30, fontWeight: FontWeight.w800)),
+        const Text('Báo cáo phù hợp bộ lọc', style: TextStyle(color: _muted, fontSize: 13)),
+      ])),
+  );
 
   Widget _filters() {
     final statuses = <String, String>{
@@ -239,8 +216,7 @@ class _AdminReportsPanelState extends State<AdminReportsPanel> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: SalioWideTable(
           child: DataTable(
             showCheckboxColumn: false,
             columnSpacing: 25,
@@ -248,7 +224,7 @@ class _AdminReportsPanelState extends State<AdminReportsPanel> {
             headingRowHeight: 54,
             dataRowMinHeight: 64,
             dataRowMaxHeight: 78,
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF0F2FC)),
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFE5E8F9)),
             columns: const [
               DataColumn(label: Text('Đối tượng báo cáo')),
               DataColumn(label: Text('Lý do')),
@@ -340,15 +316,15 @@ class _AdminReportsPanelState extends State<AdminReportsPanel> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.zero,
           children: [
-            Center(child: ConstrainedBox(
+            SalioBannerSlot(child: _header()),
+            Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), child: Center(child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1160),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _header(),
-                  const SizedBox(height: 18),
+                  
                   _filters(),
                   const SizedBox(height: 17),
                   Row(children: [
@@ -420,7 +396,7 @@ class _AdminReportsPanelState extends State<AdminReportsPanel> {
                   const SizedBox(height: 25),
                 ],
               ),
-            )),
+            ))),
           ],
         ),
       ),

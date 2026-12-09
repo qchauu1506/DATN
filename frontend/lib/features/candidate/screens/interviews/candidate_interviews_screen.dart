@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../data/candidate_api.dart';
+import '../../widgets/candidate_page_banner.dart';
 import 'candidate_interview_response_actions.dart';
 import 'candidate_interview_invitation_card.dart';
 
@@ -376,66 +378,38 @@ class _CandidateInterviewsScreenState extends State<CandidateInterviewsScreen> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.zero,
         children: [
-          Center(
+          SalioBannerSlot(child: CandidatePageBanner(
+                    imagePath: 'assets/images/interviews_banner.jpg',
+                    eyebrow: 'SALIO  /  LỊCH HẸN CỦA BẠN',
+                    title: 'Lịch phỏng vấn',
+                    subtitle: 'Quản lý cuộc hẹn, đọc thư mời và phản hồi lịch trực tiếp với nhà tuyển dụng.',
+                    icon: Icons.event_available_rounded,
+                    metric: _loading || _error != null ? '—' : '${upcoming.length}',
+                    metricLabel: 'Lịch sắp tới',
+                    secondary: _loading ? 'Đang tải lịch...' : _error != null ? 'Không tải được lịch.' : upcoming.isEmpty
+                      ? 'Chưa có lịch sắp tới' : 'Gần nhất: ${_formatDate(_time(upcoming.first))} · ${_formatTime(_time(upcoming.first))}',
+                    onRefresh: _load,
+                  )),
+
+          Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 930),
+              constraints: const BoxConstraints(maxWidth: 1200),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Lịch phỏng vấn',
-                    style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 27,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  
+                  if (!_loading && _error == null) Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+                    child: Wrap(spacing: 24, runSpacing: 14, children: [
+                      _summary(Icons.event_available_outlined, 'Sắp tới', upcoming.length, AppColors.blue),
+                      _summary(Icons.check_circle_outline, 'Hoàn thành', _items.where((i) => _read(_detail(i)['status']) == 'completed').length, AppColors.green),
+                      _summary(Icons.event_busy_outlined, 'Đã hủy', _items.where((i) => _read(_detail(i)['status']) == 'cancelled').length, const Color(0xFFB55F65)),
+                    ]),
                   ),
-                  const SizedBox(height: 9),
-                  const Text(
-                    'Theo dõi các cuộc hẹn với nhà tuyển dụng.',
-                    style: TextStyle(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 23),
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF173F69),
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.event_available_rounded,
-                          color: Colors.white,
-                          size: 42,
-                        ),
-                        const SizedBox(width: 19),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${upcoming.length} lịch sắp tới',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const Text(
-                                'Chuẩn bị sẵn sàng cho cuộc hẹn',
-                                style: TextStyle(color: Color(0xFFDAEBFC)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 26),
                   if (_loading)
                     const Center(child: CircularProgressIndicator())
                   else if (_error != null)
@@ -452,11 +426,23 @@ class _CandidateInterviewsScreenState extends State<CandidateInterviewsScreen> {
                 ],
               ),
             ),
-          ),
+          )),
         ],
       ),
     );
   }
+
+  Widget _summary(IconData icon, String label, int count, Color color) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color)),
+      const SizedBox(width: 10),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$count', style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w800)),
+        Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+      ]),
+    ],
+  );
 
   Widget _errorView() {
     return Center(

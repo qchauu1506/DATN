@@ -10,10 +10,11 @@ import {
 import { Company } from "../models/company.model";
 import { Job } from "../models/job.model";
 import { CompanyMedia } from "../models/companyMedia.model";
-import companyReviewRoutes from "./companyReview.routes";
 
 // Không thay đổi model Company hiện tại.
 // Ảnh được lưu trong collection riêng.
+
+import companyReviewRoutes from "./companyReview.routes";
 
 const router = Router();
 router.use("/reviews", companyReviewRoutes);
@@ -272,7 +273,7 @@ router.get(
         status: { $ne: "suspended" },
       })
         .select(
-          "name industry description address website logoUrl companySize"
+          "name industry description address website logoUrl companySize email phone city"
         )
         .exec();
 
@@ -313,6 +314,9 @@ router.get(
             address: company.address,
             website: company.website,
             companySize: company.companySize,
+            email: company.email ?? "",
+            phone: company.phone ?? "",
+            city: company.city ?? "",
             logoUrl: company.logoUrl ?? "",
             hasLogo: Boolean(media?.logoContentType),
             hasCover: Boolean(media?.coverContentType),
@@ -356,7 +360,7 @@ router.get(
         recruiterId: req.authUser!.id,
       })
         .select(
-          "name industry description address website logoUrl status companySize"
+          "name industry description address website logoUrl status companySize email phone city taxCode"
         )
         .exec();
 
@@ -402,6 +406,10 @@ router.get(
             address: company.address,
             website: company.website,
             companySize: company.companySize,
+            email: company.email ?? "",
+            phone: company.phone ?? "",
+            city: company.city ?? "",
+            taxCode: company.taxCode ?? "",
             status: company.status,
             logoUrl: company.logoUrl ?? "",
             hasLogo: Boolean(media?.logoContentType),
@@ -452,15 +460,25 @@ router.get("/public/companies", async (req: Request, res: Response): Promise<voi
     const page = publicPage(req.query.page, 1, 100000);
     const limit = publicPage(req.query.limit, 12, 50);
     const raw = req.query.keyword;
-    if (page === null || limit === null || (raw !== undefined && (typeof raw !== "string" || raw.length > 150))) {
+    const rawLocation = req.query.location;
+    if (page === null || limit === null || (raw !== undefined && (typeof raw !== "string" || raw.length > 150)) || (rawLocation !== undefined && (typeof rawLocation !== "string" || rawLocation.length > 150))) {
       res.status(400).json({ success: false, message: "Bộ lọc công ty không hợp lệ." });
       return;
     }
     const keyword = typeof raw === "string" ? raw.trim() : "";
     const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const filter = { status: { $ne: "suspended" as const }, ...(keyword ? { name: { $regex: escaped, $options: "i" } } : {}) };
+    const location = typeof rawLocation === "string" ? rawLocation.trim() : "";
+    const escapedLocation = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const filter = {
+      status: { $ne: "suspended" as const },
+      ...(keyword ? { name: { $regex: escaped, $options: "i" } } : {}),
+      ...(location ? { $or: [
+        { address: { $regex: escapedLocation, $options: "i" } },
+        { city: { $regex: escapedLocation, $options: "i" } },
+      ] } : {}),
+    };
     const [companies, total] = await Promise.all([
-      Company.find(filter).select("name industry address companySize logoUrl").sort({ name: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).exec(),
+      Company.find(filter).select("name industry address city companySize logoUrl").sort({ name: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).exec(),
       Company.countDocuments(filter),
     ]);
     const ids = companies.map(c => c._id);
@@ -474,7 +492,7 @@ router.get("/public/companies", async (req: Request, res: Response): Promise<voi
     const mediaMap = new Map(media.map(m => [String(m.companyId), m]));
     const countMap = new Map(counts.map(c => [String(c._id), c.count]));
     res.json({ success: true, data: {
-      companies: companies.map(c => ({ id: String(c._id), name: c.name, industry: c.industry, address: c.address, companySize: c.companySize, logoUrl: c.logoUrl ?? "", hasLogo: Boolean(mediaMap.get(String(c._id))?.logoContentType), hasCover: Boolean(mediaMap.get(String(c._id))?.coverContentType), jobCount: countMap.get(String(c._id)) ?? 0 })),
+      companies: companies.map(c => ({ id: String(c._id), name: c.name, industry: c.industry, address: c.address, city: c.city ?? "", companySize: c.companySize, logoUrl: c.logoUrl ?? "", hasLogo: Boolean(mediaMap.get(String(c._id))?.logoContentType), hasCover: Boolean(mediaMap.get(String(c._id))?.coverContentType), jobCount: countMap.get(String(c._id)) ?? 0 })),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     }});
   } catch (error) {
@@ -493,7 +511,7 @@ router.get("/public/company/:companyId", async (req: Request, res: Response): Pr
       res.status(400).json({ success: false, message: "Mã công ty hoặc phân trang không hợp lệ." });
       return;
     }
-    const company = await Company.findOne({ _id: new Types.ObjectId(id), status: { $ne: "suspended" } }).select("name industry description address website logoUrl companySize").exec();
+    const company = await Company.findOne({ _id: new Types.ObjectId(id), status: { $ne: "suspended" } }).select("name industry description address website logoUrl companySize email phone city").exec();
     if (!company) {
       res.status(404).json({ success: false, message: "Công ty không còn hiển thị." });
       return;
@@ -505,7 +523,7 @@ router.get("/public/company/:companyId", async (req: Request, res: Response): Pr
       Job.countDocuments(filter),
     ]);
     res.json({ success: true, data: {
-      company: { id: String(company._id), name: company.name, industry: company.industry, description: company.description, address: company.address, website: company.website, companySize: company.companySize, logoUrl: company.logoUrl ?? "", hasLogo: Boolean(media?.logoContentType), hasCover: Boolean(media?.coverContentType) },
+      company: { id: String(company._id), name: company.name, industry: company.industry, description: company.description, address: company.address, website: company.website, companySize: company.companySize, email: company.email ?? "", phone: company.phone ?? "", city: company.city ?? "", logoUrl: company.logoUrl ?? "", hasLogo: Boolean(media?.logoContentType), hasCover: Boolean(media?.coverContentType) },
       jobs: jobs.map(j => ({ id: String(j._id), title: j.title, location: j.location, employmentType: j.employmentType, applicationDeadline: j.applicationDeadline, salaryMin: j.salaryMin ?? null, salaryMax: j.salaryMax ?? null, salaryNegotiable: j.salaryNegotiable ?? false })),
       jobsPagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     }});

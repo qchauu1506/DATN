@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 import 'package:http/http.dart' as http;
 import '../../../../core/config/api_config.dart';
 import '../../../../core/config/salio_assets.dart';
@@ -13,22 +14,34 @@ class CompanyDirectoryScreen extends StatefulWidget {
   final ValueChanged<String> onOpenJob;
   final String? candidateToken;
   final SavedJobsController? savedJobs;
-  const CompanyDirectoryScreen({super.key, required this.onOpenJob, this.candidateToken, this.savedJobs});
+  final bool fullWidth;
+  final bool showBanner;
+
+  const CompanyDirectoryScreen({
+    super.key,
+    required this.onOpenJob,
+    this.candidateToken,
+    this.savedJobs,
+    this.fullWidth = false,
+    this.showBanner = true,
+  });
   @override
   State<CompanyDirectoryScreen> createState() => _CompanyDirectoryScreenState();
 }
 
 class _CompanyDirectoryScreenState extends State<CompanyDirectoryScreen> {
   final _search = TextEditingController();
+  final _locationInput = TextEditingController();
   late Future<Map<String, dynamic>> _future;
   String _keyword = '';
+  String _location = '';
   int _page = 1;
   @override
   void initState() { super.initState(); _future = _load(); }
   @override
-  void dispose() { _search.dispose(); super.dispose(); }
+  void dispose() { _search.dispose(); _locationInput.dispose(); super.dispose(); }
   Future<Map<String, dynamic>> _load() async {
-    final uri = ApiConfig.uri('/api/company-media/public/companies').replace(queryParameters: {'page': '$_page', 'limit': '12', if (_keyword.isNotEmpty) 'keyword': _keyword});
+    final uri = ApiConfig.uri('/api/company-media/public/companies').replace(queryParameters: {'page': '$_page', 'limit': '12', if (_keyword.isNotEmpty) 'keyword': _keyword, if (_location.isNotEmpty) 'location': _location});
     final response = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
     final json = jsonDecode(utf8.decode(response.bodyBytes));
     if (json is! Map || response.statusCode != 200 || json['success'] == false || json['data'] is! Map) {
@@ -37,27 +50,50 @@ class _CompanyDirectoryScreenState extends State<CompanyDirectoryScreen> {
     return Map<String, dynamic>.from(json['data'] as Map);
   }
   void _find({int page = 1, bool useInput = true}) {
-    setState(() { if (useInput) _keyword = _search.text.trim(); _page = page; _future = _load(); });
+    setState(() { if (useInput) { _keyword = _search.text.trim(); _location = _locationInput.text.trim(); } _page = page; _future = _load(); });
   }
   void _open(String id) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CandidateCompanyDetailScreen.byId(companyId: id, onOpenJob: widget.onOpenJob, candidateToken: widget.candidateToken, savedJobs: widget.savedJobs)));
   }
-  Widget _banner() => Container(
-    width: double.infinity,
-    constraints: const BoxConstraints(minHeight: 170),
-    decoration: BoxDecoration(color: const Color(0xFF285FC0), borderRadius: BorderRadius.circular(22), image: DecorationImage(image: const AssetImage(SalioAssets.companies), fit: BoxFit.cover, colorFilter: ColorFilter.mode(const Color(0xFF173758).withValues(alpha: .68), BlendMode.srcOver), onError: (_, __) {})),
-    padding: const EdgeInsets.all(24),
-    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-      Text('SALIO · DANH BẠ DOANH NGHIỆP', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)), SizedBox(height: 10),
-      Text('Khám phá công ty', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)), SizedBox(height: 8),
-      Text('Tìm hiểu doanh nghiệp và những cơ hội nghề nghiệp đang mở.', style: TextStyle(color: Colors.white, fontSize: 13)),
-    ]),
+  Widget _banner() => SalioBanner(
+    fullWidth: widget.fullWidth, imagePath: SalioAssets.companies,
+    eyebrow: 'SALIO  /  DANH BẠ DOANH NGHIỆP', title: 'Khám phá công ty',
+    subtitle: 'Tìm hiểu doanh nghiệp và những cơ hội nghề nghiệp đang mở.',
+    mobileMinHeight: 185, mobilePadding: 23,
+  );
+
+  Widget _filters() => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
+    child: LayoutBuilder(builder: (context, box) {
+      final name = TextField(controller: _search, maxLength: 150, textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _find(), decoration: const InputDecoration(labelText: 'Tên công ty', hintText: 'Ví dụ: ABC Technology', prefixIcon: Icon(Icons.search), counterText: ''));
+      final location = TextField(controller: _locationInput, maxLength: 150, textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _find(), decoration: const InputDecoration(labelText: 'Địa điểm công ty', hintText: 'Ví dụ: Đà Nẵng', prefixIcon: Icon(Icons.location_on_outlined), counterText: ''));
+      final submit = FilledButton.icon(onPressed: () => _find(), icon: const Icon(Icons.search), label: const Text('Tìm công ty'));
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Tìm doanh nghiệp phù hợp', style: TextStyle(fontSize: 17, color: AppColors.navy, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 14),
+        if (box.maxWidth >= 650) Row(children: [Expanded(flex: 3, child: name), const SizedBox(width: 12), Expanded(flex: 2, child: location), const SizedBox(width: 12), submit])
+        else Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, const SizedBox(height: 10), location, const SizedBox(height: 10), submit]),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () { _search.clear(); _locationInput.clear(); _find(); }, icon: const Icon(Icons.refresh), label: const Text('Tất cả công ty'))),
+      ]);
+    }),
   );
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _banner(), const SizedBox(height: 16),
-    Row(children: [Expanded(child: TextField(controller: _search, maxLength: 150, textInputAction: TextInputAction.search, onSubmitted: (_) => _find(), decoration: const InputDecoration(hintText: 'Tìm tên công ty...', prefixIcon: Icon(Icons.search), counterText: ''))), const SizedBox(width: 8), FilledButton(onPressed: () => _find(), child: const Text('Tìm'))]),
-    Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () { _search.clear(); _find(); }, icon: const Icon(Icons.refresh), label: const Text('Tất cả công ty'))),
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (widget.showBanner) ...[
+      _banner(),
+      const SizedBox(height: 18),
+    ],
+    Padding(padding: widget.fullWidth ? const EdgeInsets.symmetric(horizontal: 24) : EdgeInsets.zero,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: widget.fullWidth ? 1160 : double.infinity,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _filters(), const SizedBox(height: 20),
     FutureBuilder<Map<String, dynamic>>(future: _future, builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
       if (snap.hasError) return Column(children: [Text(snap.error.toString()), OutlinedButton(onPressed: () => _find(page: _page, useInput: false), child: const Text('Thử lại'))]);
@@ -86,6 +122,11 @@ class _CompanyDirectoryScreenState extends State<CompanyDirectoryScreen> {
         if (pages > 1) Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(tooltip: 'Trang trước', onPressed: _page > 1 ? () => _find(page: _page - 1, useInput: false) : null, icon: const Icon(Icons.chevron_left)), Text('Trang $_page/$pages'), IconButton(tooltip: 'Trang sau', onPressed: _page < pages ? () => _find(page: _page + 1, useInput: false) : null, icon: const Icon(Icons.chevron_right))]),
       ]);
     }),
+    const SizedBox(height: 24),
+          ]),
+        ),
+      ),
+    ),
   ]);
 }
 
@@ -148,8 +189,15 @@ class _CompanyCardState extends State<_CompanyCard> {
               const SizedBox(height: 5),
               Tooltip(message: industry, child: Text(industry, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.35))),
-              const SizedBox(height: 12),
-              Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+               const SizedBox(height: 7),
+               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                 const Icon(Icons.location_on_outlined, size: 14, color: AppColors.muted),
+                 const SizedBox(width: 4),
+                 Flexible(child: Text(c['address']?.toString().trim().isNotEmpty == true ? c['address'].toString() : 'Chưa cập nhật địa chỉ',
+                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11))),
+               ]),
+               const SizedBox(height: 12),
+               Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
                 decoration: BoxDecoration(color: const Color(0xFFEAF7F2), borderRadius: BorderRadius.circular(10)),
                 child: Text('${c['jobCount'] ?? 0} việc đang tuyển', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w700))),

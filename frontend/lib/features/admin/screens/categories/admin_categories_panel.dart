@@ -280,7 +280,7 @@ class _AdminCategoriesPanelState extends State<AdminCategoriesPanel> {
           child: DataTable(
             showCheckboxColumn: false,
             columnSpacing: 24,
-        headingRowColor: WidgetStateProperty.all(const Color(0xFFF2F3FC)),
+        headingRowColor: WidgetStateProperty.all(const Color(0xFFE5E8F9)),
         columns: const [
           DataColumn(label: Text('Danh mục')),
           DataColumn(label: Text('Mã (slug)')),

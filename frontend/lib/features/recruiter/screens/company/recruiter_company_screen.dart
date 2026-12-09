@@ -10,10 +10,12 @@ import 'company_media_editor.dart';
 
 class RecruiterCompanyScreen extends StatefulWidget {
   final String accessToken;
+  final ValueChanged<String>? onOpenJob;
 
   const RecruiterCompanyScreen({
     super.key,
     required this.accessToken,
+    this.onOpenJob,
   });
 
   @override
@@ -31,6 +33,21 @@ class _RecruiterCompanyScreenState
   final _description = TextEditingController();
   final _website = TextEditingController();
   final _logoUrl = TextEditingController();
+  final _taxCode = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _city = TextEditingController();
+
+  // Giá trị phải khớp enum companySize của Backend.
+  String? _companySize;
+
+  static const Map<String, String> _companySizes = {
+    '1-10': '1 - 10 nhân viên',
+    '11-50': '11 - 50 nhân viên',
+    '51-200': '51 - 200 nhân viên',
+    '201-500': '201 - 500 nhân viên',
+    '501+': 'Trên 500 nhân viên',
+  };
 
   late final RecruiterManagementApi _api;
 
@@ -63,6 +80,10 @@ class _RecruiterCompanyScreenState
     _description.dispose();
     _website.dispose();
     _logoUrl.dispose();
+    _taxCode.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _city.dispose();
 
     super.dispose();
   }
@@ -123,7 +144,15 @@ class _RecruiterCompanyScreenState
         // Giữ lại dữ liệu logo cũ để tương thích Backend.
         _logoUrl.text = _text(company?['logoUrl']);
 
+        _taxCode.text = _text(company?['taxCode']);
+        _email.text = _text(company?['email']);
+        _phone.text = _text(company?['phone']);
+        _city.text = _text(company?['city']);
         _status = _text(company?['status']);
+
+        // Khôi phục quy mô đã lưu khi mở form chỉnh sửa.
+        final size = _text(company?['companySize']);
+        _companySize = _companySizes.containsKey(size) ? size : null;
       });
     } on ApiException catch (error) {
       if (mounted) {
@@ -180,14 +209,6 @@ class _RecruiterCompanyScreenState
   // VALIDATE THÔNG TIN
   // ==================================================
 
-  String? _required(String? value) {
-    if ((value ?? '').trim().isEmpty) {
-      return 'Vui lòng nhập thông tin.';
-    }
-
-    return null;
-  }
-
   String? _validateUrl(String? value) {
     final text = (value ?? '').trim();
 
@@ -203,6 +224,47 @@ class _RecruiterCompanyScreenState
 
     return null;
   }
+
+  String? _validateCompanyEmail(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return null;
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(text)) {
+      return 'Email công ty không hợp lệ.';
+    }
+    return null;
+  }
+
+  String? _validateCompanyPhone(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return null;
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (!RegExp(r'^\+?[0-9 ().-]+$').hasMatch(text) ||
+        digits.length < 7 || digits.length > 15) {
+      return 'Số điện thoại không hợp lệ.';
+    }
+    return null;
+  }
+
+  Widget _formSection(String title, IconData icon, Color color) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 18),
+    child: Row(children: [
+      Container(padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: color.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: color, size: 21)),
+      const SizedBox(width: 11),
+      Expanded(child: Text(title, style: const TextStyle(color: AppColors.navy,
+        fontWeight: FontWeight.w800, fontSize: 17))),
+    ]),
+  );
+
+  Widget _fieldPair(Widget first, Widget second) => LayoutBuilder(
+    builder: (context, box) => box.maxWidth >= 520 && MediaQuery.textScalerOf(context).scale(14) <= 18
+      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: first), const SizedBox(width: 14), Expanded(child: second),
+        ])
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, second]),
+  );
 
   // ==================================================
   // LƯU THÔNG TIN CÔNG TY
@@ -225,11 +287,22 @@ class _RecruiterCompanyScreenState
       return;
     }
 
+    final companySize = _companySize;
+    if (companySize == null || !_companySizes.containsKey(companySize)) {
+      _message('Vui lòng chọn quy mô công ty.', error: true);
+      return;
+    }
+
     final creating = !_exists;
 
     final data = <String, dynamic>{
       'name': _name.text.trim(),
       'industry': _industry.text.trim(),
+      'companySize': companySize,
+      'taxCode': _taxCode.text.trim(),
+      'email': _email.text.trim(),
+      'phone': _phone.text.trim(),
+      'city': _city.text.trim(),
       'address': _address.text.trim(),
       'description': _description.text.trim(),
       'website': _website.text.trim(),
@@ -297,11 +370,13 @@ class _RecruiterCompanyScreenState
     int maxLength = 300,
     String? hint,
     String? Function(String?)? validator,
+    TextInputType? keyboardType,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 17),
       child: TextFormField(
         controller: controller,
+        keyboardType: keyboardType,
         maxLines: lines,
         maxLength: maxLength,
         readOnly: _saving || _status == 'suspended',
@@ -311,6 +386,44 @@ class _RecruiterCompanyScreenState
           alignLabelWithHint: lines > 1,
         ),
         validator: validator,
+      ),
+    );
+  }
+
+  // ==================================================
+  // CHỌN QUY MÔ CÔNG TY
+  // ==================================================
+
+  Widget _companySizeField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: DropdownButtonFormField<String>(
+        initialValue: _companySize,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Quy mô công ty *',
+          prefixIcon: Icon(Icons.groups_outlined),
+        ),
+        hint: const Text('Chọn số lượng nhân viên'),
+        items: _companySizes.entries.map((item) {
+          return DropdownMenuItem<String>(
+            value: item.key,
+            child: Text(item.value),
+          );
+        }).toList(),
+        onChanged: _saving || _status == 'suspended'
+            ? null
+            : (value) {
+                setState(() {
+                  _companySize = value;
+                });
+              },
+        validator: (value) {
+          if (value == null || !_companySizes.containsKey(value)) {
+            return 'Vui lòng chọn quy mô công ty.';
+          }
+          return null;
+        },
       ),
     );
   }
@@ -545,44 +658,38 @@ class _RecruiterCompanyScreenState
 
           const SizedBox(height: 23),
 
-          _field(
-            'Tên công ty',
-            _name,
-            maxLength: 150,
-            validator: _required,
+          _field('Tên công ty', _name, maxLength: 150, validator: (value) {
+            if ((value ?? '').trim().length < 2) return 'Tên công ty cần ít nhất 2 ký tự.';
+            return null;
+          }),
+          _field('Ngành nghề / lĩnh vực', _industry, maxLength: 100, validator: (value) {
+            if ((value ?? '').trim().length < 2) return 'Vui lòng nhập lĩnh vực.';
+            return null;
+          }),
+          _fieldPair(_companySizeField(), _field('Mã số thuế (không bắt buộc)', _taxCode,
+            maxLength: 30, hint: 'Ví dụ: 0123456789')),
+          const Divider(height: 25),
+          _formSection('Thông tin liên hệ công khai', Icons.contact_mail_outlined, AppColors.green),
+          const Text('Email và số điện thoại doanh nghiệp có thể hiển thị cho ứng viên.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          const SizedBox(height: 15),
+          _fieldPair(
+            _field('Email công ty', _email, maxLength: 254,
+              keyboardType: TextInputType.emailAddress, validator: _validateCompanyEmail),
+            _field('Số điện thoại', _phone, maxLength: 30,
+              keyboardType: TextInputType.phone, validator: _validateCompanyPhone),
           ),
-
-          _field(
-            'Ngành nghề / lĩnh vực',
-            _industry,
-            maxLength: 150,
-            validator: _required,
-          ),
-
-          _field(
-            'Địa chỉ công ty',
-            _address,
-            maxLength: 300,
-            validator: _required,
-          ),
-
-          _field(
-            'Giới thiệu công ty',
-            _description,
-            lines: 5,
-            maxLength: 3000,
-            hint:
-                'Quy mô, môi trường làm việc, '
-                'giá trị và lĩnh vực hoạt động...',
-          ),
-
-          _field(
-            'Website',
-            _website,
-            maxLength: 300,
-            hint: 'https://example.com',
-            validator: _validateUrl,
-          ),
+          _field('Tỉnh / Thành phố', _city, maxLength: 150, hint: 'Ví dụ: Đà Nẵng'),
+          _field('Địa chỉ công ty', _address, maxLength: 300, lines: 2, validator: (value) {
+            if ((value ?? '').trim().length < 5) return 'Vui lòng nhập địa chỉ đầy đủ.';
+            return null;
+          }),
+          _field('Website', _website, maxLength: 300, hint: 'https://example.com',
+            keyboardType: TextInputType.url, validator: _validateUrl),
+          const Divider(height: 25),
+          _formSection('Giới thiệu doanh nghiệp', Icons.description_outlined, AppColors.blue),
+          _field('Giới thiệu công ty', _description, lines: 5, maxLength: 5000,
+            hint: 'Quy mô, môi trường làm việc, giá trị và lĩnh vực hoạt động...'),
 
           // Không hiển thị ô nhập URL logo nữa.
           // Logo được cập nhật bằng CompanyMediaEditor.
@@ -680,6 +787,7 @@ class _RecruiterCompanyScreenState
       return CandidateCompanyDetailScreen.owner(
         accessToken: widget.accessToken,
         onEdit: _openEditor,
+        onOpenJob: widget.onOpenJob,
       );
     }
 
@@ -707,7 +815,7 @@ class _RecruiterCompanyScreenState
                   Icons.arrow_back_rounded,
                 ),
               )
-            : null,
+            : IconButton(tooltip: 'Quay lại', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded)),
 
         actions: [
           IconButton(
@@ -727,7 +835,7 @@ class _RecruiterCompanyScreenState
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              maxWidth: 720,
+              maxWidth: 900,
             ),
             child: Container(
               padding: const EdgeInsets.all(22),

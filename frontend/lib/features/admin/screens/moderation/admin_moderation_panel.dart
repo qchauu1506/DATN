@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_moderation_api.dart';
 import 'admin_moderation_detail_screen.dart';
@@ -21,100 +22,34 @@ class _AdminModerationPanelState extends State<AdminModerationPanel> {
   int _selected = 0;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: const Color(0xFFF5F8FE),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFE8E6FB), Color(0xFFF7FAFF)],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.admin_panel_settings_rounded,
-                              color: Color(0xFF7566C6), size: 28),
-                          SizedBox(width: 11),
-                          Expanded(
-                            child: Text(
-                              'Kiểm duyệt hệ thống',
-                              style: TextStyle(
-                                color: Color(0xFF24365A),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 22,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      const Text(
-                        'Quản lý doanh nghiệp, tin tuyển dụng và danh mục ngành nghề.',
-                        style: TextStyle(color: Color(0xFF75839C)),
-                      ),
-                      const SizedBox(height: 16),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SegmentedButton<int>(
-                          showSelectedIcon: false,
-                          segments: const [
-                            ButtonSegment<int>(
-                              value: 0,
-                              icon: Icon(Icons.apartment_rounded),
-                              label: Text('Công ty'),
-                            ),
-                            ButtonSegment<int>(
-                              value: 1,
-                              icon: Icon(Icons.work_outline_rounded),
-                              label: Text('Tin tuyển dụng'),
-                            ),
-                            ButtonSegment<int>(
-                              value: 2,
-                              icon: Icon(Icons.category_outlined),
-                              label: Text('Danh mục ngành nghề'),
-                            ),
-                          ],
-                          selected: {_selected},
-                          onSelectionChanged: (selected) => setState(() {
-                            _selected = selected.first;
-                          }),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFFF5F8FE),
+    child: NestedScrollView(
+      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+        SliverToBoxAdapter(child: SalioBannerSlot(child: const SalioBanner(
+          pastel: true, mobileMinHeight: 145, imagePath: 'assets/images/company_banner.jpg',
+          eyebrow: 'SALIO  /  QUẢN TRỊ HỆ THỐNG', title: 'Kiểm duyệt hệ thống',
+          subtitle: 'Quản lý doanh nghiệp, tin tuyển dụng và danh mục ngành nghề.',
+        ))),
+        SliverToBoxAdapter(child: SalioContent(maxWidth: 1060,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Align(alignment: Alignment.centerLeft, child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<int>(showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 0, icon: Icon(Icons.apartment_rounded), label: Text('Công ty')),
+                ButtonSegment(value: 1, icon: Icon(Icons.work_outline_rounded), label: Text('Tin tuyển dụng')),
+                ButtonSegment(value: 2, icon: Icon(Icons.category_outlined), label: Text('Danh mục ngành nghề')),
+              ], selected: {_selected}, onSelectionChanged: (values) => setState(() => _selected = values.first),
             ),
-          ),
-          Expanded(
-            child: _selected == 2
-                ? AdminCategoriesPanel(
-                    key: const ValueKey('admin-categories'),
-                    accessToken: widget.accessToken,
-                  )
-                : _ModerationTable(
-                    key: ValueKey(_selected),
-                    accessToken: widget.accessToken,
-                    companies: _selected == 0,
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
+          )),
+        )),
+      ],
+      body: _selected == 2
+        ? AdminCategoriesPanel(key: const ValueKey('admin-categories'), accessToken: widget.accessToken)
+        : _ModerationTable(key: ValueKey(_selected), accessToken: widget.accessToken, companies: _selected == 0),
+    ),
+  );
 }
 
 class _ModerationTable extends StatefulWidget {
@@ -325,8 +260,7 @@ class _ModerationTableState extends State<_ModerationTable> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: SalioWideTable(
           child: DataTable(
             columnSpacing: 22,
             horizontalMargin: 18,
@@ -334,7 +268,7 @@ class _ModerationTableState extends State<_ModerationTable> {
             dataRowMaxHeight: 80,
             headingRowHeight: 53,
             showCheckboxColumn: false,
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF0F2FC)),
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFE5E8F9)),
             columns: widget.companies
                 ? const [
                     DataColumn(label: Text('Công ty')),

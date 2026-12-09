@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_moderation_api.dart';
 
@@ -139,7 +140,7 @@ class _AdminModerationDetailScreenState extends State<AdminModerationDetailScree
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: const Color(0xFFF0EEFC),
+            color: const Color(0xFFE8E2FA),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: _purple, size: 21),
@@ -195,7 +196,7 @@ class _AdminModerationDetailScreenState extends State<AdminModerationDetailScree
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         border: Border.all(color: _border),
-        color: Colors.white,
+        color: const Color(0xFFEAF0FC),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(children: [
@@ -214,51 +215,17 @@ class _AdminModerationDetailScreenState extends State<AdminModerationDetailScree
     );
   }
 
-  Widget _hero(ModerationItem item) {
-    final company = widget.companies;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2E417E), Color(0xFF7567C6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Stack(children: [
-        Positioned(
-          right: -30, top: -30,
-          child: Icon(company ? Icons.apartment_rounded : Icons.work_rounded,
-            color: Colors.white.withValues(alpha: 0.085), size: 190),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(company ? 'HỒ SƠ DOANH NGHIỆP' : 'NỘI DUNG TUYỂN DỤNG',
-              style: const TextStyle(color: Color(0xFFDDE2FF), fontSize: 11,
-                letterSpacing: 1.5, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            Text(item.title.isEmpty ? 'Chưa cập nhật' : item.title,
-              style: const TextStyle(color: Colors.white, fontSize: 25,
-                fontWeight: FontWeight.w800, height: 1.3)),
-            const SizedBox(height: 10),
-            Text(company ? 'Hồ sơ công ty trên Salio' :
-                _text(item.data['companyName']),
-              style: const TextStyle(color: Color(0xFFE8EAFF), fontSize: 14)),
-            const SizedBox(height: 18),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: _pill(_statusLabel(item.status), item.status),
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
+  Widget _hero(ModerationItem item) => SalioBanner(
+    compactDetail: true, mobileMinHeight: 195, mobileTitleSize: 27,
+    pastel: true,
+    imagePath: widget.companies ? 'assets/images/company_banner.jpg' : 'assets/images/admin_banner.jpg',
+    eyebrow: widget.companies ? 'SALIO  /  HỒ SƠ DOANH NGHIỆP' : 'SALIO  /  NỘI DUNG TUYỂN DỤNG',
+    title: item.title.isEmpty ? 'Chưa cập nhật' : item.title,
+    subtitle: widget.companies ? 'Hồ sơ công ty trên Salio' : _text(item.data['companyName']),
+    actions: [_pill(_statusLabel(item.status), item.status)],
+    trailing: Icon(widget.companies ? Icons.apartment_rounded : Icons.work_outline_rounded,
+      color: const Color(0xFF7566C6), size: 74),
+  );
 
   Widget _statsRow(List<(IconData, String, String)> stats) {
     return LayoutBuilder(builder: (context, constraints) {
@@ -661,12 +628,15 @@ class _AdminModerationDetailScreenState extends State<AdminModerationDetailScree
           }
           final detail = snapshot.data!;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-            children: [Center(child: ConstrainedBox(
+            padding: EdgeInsets.zero,
+            children: [
+          SalioContent(maxWidth: 1100,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: _hero(detail.item)),
+Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 24), child: Center(child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _hero(detail.item),
-                const SizedBox(height: 18),
+                
                 if (widget.companies)
                   _companyDetails(detail)
                 else
@@ -677,7 +647,7 @@ class _AdminModerationDetailScreenState extends State<AdminModerationDetailScree
                 const Text('SALIO · Khu vực quản trị nội dung',
                   style: TextStyle(color: _muted, fontSize: 12)),
               ]),
-            ))],
+            )))],
           );
         },
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_user_api.dart';
 import '../../data/admin_user_activity_api.dart';
@@ -345,141 +346,31 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
   }
 
   Widget _pill(String label, IconData icon, {bool active = true}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.20)),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 15, color: active
-            ? const Color(0xFFC5F3E6) : const Color(0xFFFFDDCB)),
-        const SizedBox(width: 6),
-        Text(label, style: const TextStyle(
-          color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12,
-        )),
-      ]),
-    );
+    final color = active ? const Color(0xFF276D60) : const Color(0xFFA54F61);
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: Color.lerp(Colors.white, color, .13), borderRadius: BorderRadius.circular(24)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: color), const SizedBox(width: 6), Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700))]));
   }
 
-  Widget _hero(AdminManagedUser user) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0xFF233F6C), Color(0xFF5D65B8), Color(0xFF8B83D5)],
-        ),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(children: [
-          Positioned(right: -36, top: -55,
-            child: IgnorePointer(child: Icon(
-              Icons.circle, size: 210,
-              color: Colors.white.withValues(alpha: 0.055),
-            )),
-          ),
-          Positioned(right: 78, bottom: -65,
-            child: IgnorePointer(child: Icon(
-              Icons.circle, size: 155,
-              color: Colors.white.withValues(alpha: 0.045),
-            )),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(23),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final narrow = constraints.maxWidth < 520;
-              final avatar = Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.55), width: 1.5,
-                  ),
-                ),
-                child: AdminUserAvatar(
-                  key: ValueKey('detail-${user.id}'),
-                  accessToken: widget.accessToken,
-                  userId: user.id,
-                  role: user.role,
-                  radius: narrow ? 36 : 42,
-                ),
-              );
-              final identity = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('HỒ SƠ TÀI KHOẢN', style: TextStyle(
-                    color: Color(0xFFDDE7FF), letterSpacing: 1.4,
-                    fontSize: 11, fontWeight: FontWeight.w800,
-                  )),
-                  const SizedBox(height: 7),
-                  Text(user.fullName.trim().isEmpty
-                      ? 'Chưa cập nhật họ tên' : user.fullName,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: narrow ? 21 : 27,
-                        fontWeight: FontWeight.w800, height: 1.2,
-                      )),
-                  const SizedBox(height: 5),
-                  SelectableText(user.email, style: const TextStyle(
-                    color: Color(0xFFE9EDFF), fontSize: 13,
-                  )),
-                  const SizedBox(height: 13),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    _pill(user.roleLabel, Icons.badge_outlined),
-                    _pill(user.statusLabel,
-                        user.status == 'active'
-                            ? Icons.verified_rounded : Icons.lock_outline_rounded,
-                        active: user.status == 'active'),
-                  ]),
-                ],
-              );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (narrow) ...[
-                    avatar,
-                    const SizedBox(height: 14),
-                    identity,
-                  ] else
-                    Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      avatar,
-                      const SizedBox(width: 18),
-                      Expanded(child: identity),
-                    ]),
-                  const SizedBox(height: 18),
-                  Container(height: 1,
-                    color: Colors.white.withValues(alpha: 0.19)),
-                  const SizedBox(height: 12),
-                  Wrap(spacing: 18, runSpacing: 8, children: [
-                    _heroFact(Icons.calendar_month_outlined,
-                        'Tham gia: ${_date(user.createdAt)}'),
-                    _heroFact(Icons.update_rounded,
-                        'Cập nhật: ${_date(user.updatedAt)}'),
-                  ]),
-                ],
-              );
-            }),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _heroFact(IconData icon, String text) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 15, color: const Color(0xFFDDE7FF)),
-      const SizedBox(width: 6),
-      Text(text, style: const TextStyle(
-        color: Color(0xFFE8EEFF), fontSize: 12,
-      )),
+  Widget _hero(AdminManagedUser user) => SalioBanner(
+    compactDetail: true, mobileMinHeight: 195, mobileTitleSize: 27,
+    pastel: true, imagePath: 'assets/images/cv_banner.jpg',
+    eyebrow: 'SALIO  /  HỒ SƠ TÀI KHOẢN',
+    title: user.fullName.trim().isEmpty ? 'Chưa cập nhật họ tên' : user.fullName,
+    subtitle: user.email,
+    trailing: Container(padding: const EdgeInsets.all(5), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+      child: AdminUserAvatar(key: ValueKey('detail-${user.id}'), accessToken: widget.accessToken, userId: user.id, role: user.role, radius: 48)),
+    actions: [
+      _pill(user.roleLabel, Icons.badge_outlined),
+      _pill(user.statusLabel, user.status == 'active' ? Icons.verified_rounded : Icons.lock_outline_rounded, active: user.status == 'active'),
+      _heroFact(Icons.calendar_month_outlined, 'Tham gia: ${_date(user.createdAt)}'),
+      _heroFact(Icons.update_rounded, 'Cập nhật: ${_date(user.updatedAt)}'),
     ],
   );
+
+  Widget _heroFact(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Icon(icon, size: 16, color: _purple), const SizedBox(width: 6), Text(text, style: const TextStyle(color: _navy, fontSize: 12)),
+  ]);
 
   Future<void> _changeStatus(AdminManagedUser user) async {
     if (_saving || user.role == 'admin') return;
@@ -535,14 +426,18 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
+        padding: EdgeInsets.zero,
         children: [
-          Center(child: ConstrainedBox(
+          SalioContent(maxWidth: 1000,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: _hero(user)),
+
+          Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 24), child: Center(child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _hero(user),
+                
                 _sectionCard(
                   title: 'Thông tin tài khoản',
                   icon: Icons.account_circle_outlined,
@@ -625,7 +520,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
                 ),
               ],
             ),
-          )),
+          ))),
         ],
       ),
     );
@@ -695,10 +590,10 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
                       indicatorSize: TabBarIndicatorSize.tab,
                       indicatorPadding: const EdgeInsets.all(5),
                       indicator: BoxDecoration(
-                        color: _purple,
+                        color: const Color(0xFFD8D0F5),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      labelColor: Colors.white,
+                      labelColor: _navy,
                       unselectedLabelColor: _navy,
                       labelStyle: const TextStyle(
                         fontWeight: FontWeight.w800, fontSize: 13,

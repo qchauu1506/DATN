@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_user_api.dart';
 import 'admin_user_avatar.dart';
@@ -154,48 +155,19 @@ class _AdminUsersPanelState extends State<AdminUsersPanel> {
     );
   }
 
-  Widget _header() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEAE7FF), Color(0xFFF7F8FF)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
-      ),
-      child: const Row(
-        children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.white,
-            child: Icon(Icons.manage_accounts_rounded, color: _purple, size: 27),
-          ),
-          SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Quản lý tài khoản',
-                  style: TextStyle(
-                    color: _navy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                  ),
-                ),
-                SizedBox(height: 5),
-                Text(
-                  'Tìm kiếm, xem thông tin, khóa hoặc mở khóa tài khoản.',
-                  style: TextStyle(color: _muted, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _header() => SalioBanner(
+    pastel: true, mobileMinHeight: 145, imagePath: 'assets/images/cv_banner.jpg',
+    eyebrow: 'SALIO  /  QUẢN TRỊ HỆ THỐNG', title: 'Quản lý tài khoản',
+    subtitle: 'Tìm kiếm, xem thông tin, khóa hoặc mở khóa tài khoản.',
+    trailing: MediaQuery.sizeOf(context).width < 900 ? null : Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .74), borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFC9C9E8))),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.manage_accounts_rounded, color: _purple, size: 28), const SizedBox(height: 8),
+        Text(_loading || _error != null ? '—' : '$_total', style: const TextStyle(color: _navy, fontSize: 30, fontWeight: FontWeight.w800)),
+        const Text('Tài khoản phù hợp bộ lọc', style: TextStyle(color: _muted, fontSize: 13)),
+      ])),
+  );
 
   Widget _filters() {
     return Container(
@@ -321,8 +293,7 @@ class _AdminUsersPanelState extends State<AdminUsersPanel> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: SalioWideTable(
           child: DataTable(
             columnSpacing: 24,
             horizontalMargin: 18,
@@ -330,7 +301,7 @@ class _AdminUsersPanelState extends State<AdminUsersPanel> {
             dataRowMinHeight: 68,
             dataRowMaxHeight: 78,
             showCheckboxColumn: false,
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF0F2FC)),
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFE5E8F9)),
             columns: const [
               DataColumn(label: Text('Tài khoản')),
               DataColumn(label: Text('Email')),
@@ -459,16 +430,17 @@ class _AdminUsersPanelState extends State<AdminUsersPanel> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(19),
+          padding: EdgeInsets.zero,
           children: [
-            Center(
+          SalioBannerSlot(child: _header()),
+
+            Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1080),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _header(),
-                    const SizedBox(height: 18),
+                    
                     _filters(),
                     const SizedBox(height: 18),
                     Row(
@@ -555,7 +527,7 @@ class _AdminUsersPanelState extends State<AdminUsersPanel> {
                   ],
                 ),
               ),
-            ),
+            )),
           ],
         ),
       ),

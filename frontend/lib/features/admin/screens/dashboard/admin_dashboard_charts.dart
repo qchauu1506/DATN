@@ -8,11 +8,11 @@ class AdminDashboardChartsPanel extends StatelessWidget {
 
   static const _navy = Color(0xFF223852);
   static const _muted = Color(0xFF75849A);
-  static const _blue = Color(0xFF7385CC);
+  static const _blue = Color(0xFF657DC9);
   static const _green = Color(0xFF249986);
-  static const _purple = Color(0xFF9872C4);
+  static const _purple = Color(0xFF9272C5);
   static const _amber = Color(0xFFD49B45);
-  static const _gray = Color(0xFF9BA9BE);
+  static const _gray = Color(0xFF8C9DB7);
 
   List<_Slice> _groups(Map<String, int> values, List<_Slice> labels) {
     final known = labels.map((s) => _Slice(s.key, s.label, s.color, values[s.key] ?? 0)).toList();

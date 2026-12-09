@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../data/recruiter_job_model.dart';
+import '../../widgets/recruiter_page_banner.dart';
 
 /// Chi tiết tin của Recruiter – chỉ thay giao diện, không thay API.
 class RecruiterJobDetailSheet extends StatelessWidget {
   final RecruiterJob job;
+  final String? accessToken;
 
   const RecruiterJobDetailSheet({
     super.key,
     required this.job,
+    this.accessToken,
   });
 
   static const _navy = Color(0xFF203653);
@@ -77,7 +80,7 @@ class RecruiterJobDetailSheet extends StatelessWidget {
       'intern': 'Thực tập sinh',
       'fresher': 'Mới ra trường',
       'junior': 'Junior',
-      'middle': 'Middle',
+      'mid': 'Middle',
       'senior': 'Senior',
     };
     return labels[value] ?? (value.isEmpty ? 'Chưa cập nhật' : value);
@@ -251,6 +254,7 @@ class RecruiterJobDetailSheet extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                  if (accessToken != null) RecruiterJobCover(jobId: job.id, accessToken: accessToken!, revision: job, height: 220),
                   _hero(),
                   const SizedBox(height: 16),
                   LayoutBuilder(builder: (context, constraints) {

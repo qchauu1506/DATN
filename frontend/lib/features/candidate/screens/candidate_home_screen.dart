@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/salio_about_screen.dart';
+import '../../../core/widgets/salio_banner.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -42,6 +44,22 @@ class CandidateHomeScreen extends StatefulWidget {
 class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   final JobApi _jobApi = JobApi();
   late final SavedJobsController _savedJobs;
+  final _contentNavigator = GlobalKey<NavigatorState>();
+  bool _savedRouteOpen = false;
+
+  void _closeChildPages() {
+    _contentNavigator.currentState?.popUntil((route) => route.isFirst);
+  }
+
+  void _openCvTab() {
+    if (!mounted) return;
+    _closeChildPages();
+    setState(() {
+      _tabIndex = 3;
+      _selectedJobId = null;
+      _openCvDirectly = true;
+    });
+  }
 
   final _keywordController = TextEditingController();
   final _locationController = TextEditingController();
@@ -57,7 +75,10 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   List<JobModel> _jobs = [];
 
   bool _loading = true;
-  bool _loadingMore = false;
+  static const int _pageSize = 12;
+  String _appliedKeyword = '';
+  String _appliedLocation = '';
+  int? _failedPage;
 
   String? _error;
 
@@ -184,6 +205,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
       selectedIcon: Icons.person_rounded,
     ),
     RoleTab(label: 'Công ty', icon: Icons.apartment_outlined, selectedIcon: Icons.apartment_rounded),
+    RoleTab(label: 'Về Salio', icon: Icons.info_outline_rounded, selectedIcon: Icons.info_rounded),
   ];
 
   @override
@@ -208,75 +230,88 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   // TẢI DANH SÁCH TỪ BACKEND
   // ======================================
 
-  Future<void> _loadJobs({bool loadMore = false}) async {
-    if (loadMore) {
-      if (_loading || _loadingMore || _page >= _totalPages) {
-        return;
-      }
+  Future<void> _loadJobs({int? page}) async {
+    if (!mounted) return;
+    // Tìm kiếm mới áp dụng nội dung ô nhập và quay về trang 1.
+    // Chuyển trang dùng từ khóa đã áp dụng, không dùng chữ đang gõ dở.
+    if (page == null) {
+      _appliedKeyword = _keywordController.text.trim();
+      _appliedLocation = _locationController.text.trim();
     }
-
-    final nextPage = loadMore ? _page + 1 : 1;
-
-    final currentRequest = loadMore ? _requestVersion : ++_requestVersion;
+    final currentRequest = ++_requestVersion;
+    final nextPage = page ?? 1;
+    final keyword = _appliedKeyword;
+    final location = _appliedLocation;
+    final workplace = _workplaceType;
+    final employment = _employmentType;
+    final bounds = _salaryBounds[_salaryRange];
+    final salaryType = _salaryType;
+    final includeNegotiable = _includeNegotiable;
+    final sort = _sort;
 
     setState(() {
-      if (loadMore) {
-        _loadingMore = true;
-      } else {
-        _loading = true;
-      }
-
+      _loading = true;
       _error = null;
+      _failedPage = null;
+      _jobs = [];
+      if (page == null) {
+        _page = 1;
+        _totalPages = 1;
+        _totalJobs = 0;
+      }
     });
 
+    Future<JobPage> fetch(int requestedPage) => _jobApi.getJobs(
+      page: requestedPage,
+      limit: _pageSize,
+      keyword: keyword,
+      location: location,
+      workplaceType: workplace,
+      employmentType: employment,
+      minSalary: bounds?.$1,
+      maxSalary: bounds?.$2,
+      salaryType: salaryType,
+      includeNegotiable: includeNegotiable,
+      sort: sort,
+    );
+
     try {
-      final result = await _jobApi.getJobs(
-        page: nextPage,
-        limit: 12,
-        keyword: _keywordController.text,
-        location: _locationController.text,
-        workplaceType: _workplaceType,
-        employmentType: _employmentType,
-        minSalary: _salaryBounds[_salaryRange]?.$1,
-        maxSalary: _salaryBounds[_salaryRange]?.$2,
-        salaryType: _salaryType,
-        includeNegotiable: _includeNegotiable,
-        sort: _sort,
-      );
-
-      if (!mounted || currentRequest != _requestVersion) {
-        return;
+      var result = await fetch(nextPage);
+      if (!mounted || currentRequest != _requestVersion) return;
+      // Tin có thể hết hạn hoặc bị gỡ trong lúc chuyển trang.
+      final lastPage = result.totalPages < 1 ? 1 : result.totalPages;
+      if (nextPage > lastPage) {
+        result = await fetch(lastPage);
       }
-
+      if (!mounted || currentRequest != _requestVersion) return;
       setState(() {
-        if (loadMore) {
-          _jobs = [..._jobs, ...result.jobs];
-        } else {
-          _jobs = result.jobs;
-        }
-
+        _jobs = result.jobs;
         _page = result.page;
         _totalPages = result.totalPages;
         _totalJobs = result.total;
       });
     } catch (error) {
-      if (!mounted || currentRequest != _requestVersion) {
-        return;
-      }
-
+      if (!mounted || currentRequest != _requestVersion) return;
       setState(() {
+        _failedPage = nextPage;
         _error = error is JobApiException
             ? error.message
             : 'Không thể tải việc làm.';
       });
     } finally {
       if (mounted && currentRequest == _requestVersion) {
-        setState(() {
-          _loading = false;
-          _loadingMore = false;
-        });
+        setState(() => _loading = false);
+        if (page != null && _tabIndex == 0 && _selectedJobId == null) {
+          _scrollToResults();
+        }
       }
     }
+  }
+
+  void _goToPage(int page) {
+    if (_loading || page == _page || page < 1 || page > _totalPages) return;
+    FocusScope.of(context).unfocus();
+    _loadJobs(page: page);
   }
 
   // ======================================
@@ -285,6 +320,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
 
   void _selectTab(int index) {
     FocusScope.of(context).unfocus();
+    _closeChildPages();
 
     setState(() {
       _tabIndex = index;
@@ -310,6 +346,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     });
 
     _loadJobs();
+    _scrollToResults();
   }
 
   void _clearSearch() {
@@ -568,25 +605,31 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     );
   }
 
-  // Việc làm đã lưu mở bằng route riêng, không làm chật 5 tab mobile.
+  // Route con: navbar của Candidate luôn nằm ngoài Navigator này.
   Future<void> _openSavedJobs() async {
-    final navigator = Navigator.of(context);
-    final homeRoute = ModalRoute.of(context);
-    await navigator.push(MaterialPageRoute<void>(builder: (savedContext) => SavedJobsScreen(
-      controller: _savedJobs,
-      onOpen: (job) => JobDetailScreen.open(savedContext, jobId: job.id,
-        session: widget.session, canApply: true, savedJobs: _savedJobs,
-        onOpenCv: () {
-          if (!mounted) return;
-          if (homeRoute != null && homeRoute.isActive) {
-            navigator.popUntil((route) => identical(route, homeRoute));
-          }
-          setState(() { _selectedJobId = null; _tabIndex = 3; _openCvDirectly = true; });
-        }),
-    )));
+    final navigator = _contentNavigator.currentState;
+    if (navigator == null) return;
+    if (_savedRouteOpen) {
+      navigator.popUntil((route) => route.settings.name == 'candidate/saved' || route.isFirst);
+      return;
+    }
+    _savedRouteOpen = true;
+    try {
+      await navigator.push(MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'candidate/saved'),
+        builder: (savedContext) => SavedJobsScreen(
+          controller: _savedJobs,
+          onBackToDiscovery: () => _selectTab(0),
+          onOpen: (job) => JobDetailScreen.open(savedContext,
+            jobId: job.id, session: widget.session, canApply: true,
+            savedJobs: _savedJobs, onOpenCv: _openCvTab),
+        ),
+      ));
+    } finally {
+      _savedRouteOpen = false;
+    }
     if (mounted) await _savedJobs.refresh();
   }
-
 
   // ======================================
   // GIAO DIỆN CHÍNH
@@ -596,7 +639,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   Widget build(BuildContext context) {
     final wideNav = RoleTopNav.useTopNav(context);
     // Công ty đứng cạnh Khám phá; giữ nguyên index nội bộ các tab cũ.
-    const navOrder = [0, 4, 1, 2, 3];
+    const navOrder = [0, 4, 1, 2, 3, 5];
     final visibleTabs = navOrder.map((i) => _tabs[i]).toList();
     return Scaffold(
       appBar: wideNav ? RoleTopNav(
@@ -610,28 +653,42 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
         avatar: AccountAvatar(accessToken: widget.session.accessToken, fullName: widget.session.fullName, radius: 18),
         actions: [_savedShortcut(compact: true)],
       ) : null,
-      bottomNavigationBar: wideNav ? null : RoleBottomNav(
+      bottomNavigationBar: wideNav ? null : SalioAboutBottomNav(
         index: navOrder.indexOf(_tabIndex),
         color: AppColors.blue,
         tabs: visibleTabs,
         onSelected: (index) => _selectTab(navOrder[index]),
       ),
       body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 330),
-          switchInCurve: Curves.easeOutCubic,
-          // Không giữ nhiều bản sao trang Khám phá đang chuyển ra.
-          layoutBuilder: (currentChild, previousChildren) => currentChild ?? const SizedBox.shrink(),
-          child: KeyedSubtree(
-            key: ValueKey('${_tabIndex}_${_selectedJobId ?? 'list'}'),
-            child: _buildCurrentPage(),
+        child: NavigatorPopHandler<Object?>(
+          onPopWithResult: (result) {
+            final nav = _contentNavigator.currentState;
+            if (nav != null && nav.canPop()) nav.pop(result);
+          },
+          child: Navigator(
+            key: _contentNavigator,
+            onDidRemovePage: (_) {},
+            pages: [
+              MaterialPage<Object?>(
+                key: const ValueKey('candidate-root'),
+                child: Builder(builder: (pageContext) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  layoutBuilder: (current, previous) => current ?? const SizedBox.shrink(),
+                  child: KeyedSubtree(
+                    key: ValueKey('${_tabIndex}_${_selectedJobId ?? 'list'}_$_openCvDirectly'),
+                    child: _buildCurrentPage(pageContext),
+                  ),
+                )),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildCurrentPage() {
+  Widget _buildCurrentPage(BuildContext pageContext) {
     switch (_tabIndex) {
       case 0:
         if (_selectedJobId != null) {
@@ -644,13 +701,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
                 _selectedJobId = null;
               });
             },
-            onOpenCv: () {
-              setState(() {
-                _selectedJobId = null;
-                _tabIndex = 3;
-                _openCvDirectly = true;
-              });
-            },
+            onOpenCv: _openCvTab,
           );
         }
 
@@ -675,7 +726,27 @@ case 1:
   );
 
       case 4:
-        return SingleChildScrollView(padding: const EdgeInsets.all(18), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1160), child: CompanyDirectoryScreen(candidateToken: widget.session.accessToken, savedJobs: _savedJobs, onOpenJob: (id) => JobDetailScreen.open(context, jobId: id, session: widget.session, canApply: true, savedJobs: _savedJobs, onOpenCv: () => setState(() { _selectedJobId = null; _tabIndex = 3; _openCvDirectly = true; }))))));
+        final wide = RoleTopNav.useTopNav(pageContext);
+        return SingleChildScrollView(
+          padding: wide ? EdgeInsets.zero : const EdgeInsets.all(18),
+          child: Center(child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? double.infinity : 1160),
+            child: CompanyDirectoryScreen(
+              fullWidth: wide,
+              candidateToken: widget.session.accessToken,
+              savedJobs: _savedJobs,
+              onOpenJob: (id) => JobDetailScreen.open(pageContext,
+                jobId: id, session: widget.session, canApply: true,
+                savedJobs: _savedJobs, onOpenCv: _openCvTab),
+            ),
+          )),
+        );
+      case 5:
+        return SalioAboutScreen(
+          role: SalioAboutRole.candidate,
+          onPrimary: () => _selectTab(0),
+          onSecondary: () => _selectTab(4),
+        );
       default:
         return _profilePage();
     }
@@ -686,65 +757,50 @@ case 1:
   // ======================================
 
   Widget _discoveryPage() {
+    final desktop = RoleTopNav.useTopNav(context);
     return RefreshIndicator(
       onRefresh: _refreshDiscovery,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 35),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1160),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 820;
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!RoleTopNav.useTopNav(context)) ...[
-                      RoleHeader(
-                        title: 'Salio',
-                        subtitle: 'Khám phá cơ hội nghề nghiệp',
-                        accent: AppColors.blue,
-                        onLogout: widget.onLogout,
-                      ),
-                      const SizedBox(height: 22),
-                    ],
-                    Entrance(child: CareerPromoBanner(
-                      welcomeBanner: _hero(wide),
-                      height: wide ? 320 : 310,
-                      onHighSalary: () => _showPromotedJobs(highSalary: true, threshold: true),
-                      onNewest: () => _showPromotedJobs(highSalary: false),
-                      onOpenCv: () => setState(() {
-                        _tabIndex = 3;
-                        _selectedJobId = null;
-                        _openCvDirectly = true;
-                      }),
-                    )),
-
-                    const SizedBox(height: 23),
-
-                    _searchPanel(wide),
-                    const SizedBox(height: 24),
+        padding: desktop ? EdgeInsets.zero : const EdgeInsets.fromLTRB(18, 20, 18, 35),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!desktop) ...[
+              RoleHeader(title: 'Salio', subtitle: 'Khám phá cơ hội nghề nghiệp',
+                accent: AppColors.blue, onLogout: widget.onLogout),
+              const SizedBox(height: 22),
+            ],
+            Entrance(child: CareerPromoBanner(
+              edgeToEdge: desktop,
+              welcomeBanner: _hero(desktop),
+              height: desktop ? 340 : 310,
+              onHighSalary: () => _showPromotedJobs(highSalary: true, threshold: true),
+              onNewest: () => _showPromotedJobs(highSalary: false),
+              onOpenCv: _openCvTab,
+            )),
+            Padding(
+              padding: desktop ? const EdgeInsets.fromLTRB(24, 18, 24, 35) : const EdgeInsets.only(top: 23),
+              child: Center(child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1160),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 820;
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     _highSalarySection(wide),
                     const SizedBox(height: 29),
-
                     _quickKeywords(),
-
                     const SizedBox(height: 30),
-
                     _featureStrip(wide),
-
-                    const SizedBox(height: 35),
-
+                    const SizedBox(height: 24),
+                    _searchPanel(wide),
+                    const SizedBox(height: 30),
                     KeyedSubtree(key: _jobSectionKey, child: _jobSection(wide)),
-
                     const SizedBox(height: 25),
-                  ],
-                );
-              },
+                  ]);
+                }),
+              )),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -760,9 +816,9 @@ case 1:
     final firstName = name.isEmpty ? 'bạn' : name.split(' ').last;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(wide ? 0 : 30),
       child: SizedBox(
-        height: wide ? 320 : 310,
+        height: wide ? 340 : 310,
         width: double.infinity,
         child: Stack(
           fit: StackFit.expand,
@@ -797,11 +853,11 @@ case 1:
             ),
 
             Padding(
-              padding: EdgeInsets.all(wide ? 36 : 23),
+              padding: EdgeInsets.symmetric(horizontal: wide ? SalioBanner.webInset(MediaQuery.sizeOf(context).width) : 23, vertical: wide ? 28 : 23),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
+                  constraints: BoxConstraints(maxWidth: wide ? 780 : 540),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -811,9 +867,9 @@ case 1:
                         '${firstName.toUpperCase()}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFBCE6FF),
-                          fontSize: 11,
+                        style: TextStyle(
+                          color: const Color(0xFFBCE6FF),
+                          fontSize: wide ? 14 : 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.2,
                         ),
@@ -826,7 +882,7 @@ case 1:
                         'bắt đầu tương lai.',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: wide ? 35 : 29,
+                          fontSize: wide ? SalioBanner.webTitle(MediaQuery.sizeOf(context).width) : 29,
                           height: 1.22,
                           fontWeight: FontWeight.w800,
                         ),
@@ -834,13 +890,13 @@ case 1:
 
                       const SizedBox(height: 14),
 
-                      const Text(
+                      Text(
                         'Khám phá những công việc '
                         'đang tuyển và tìm cơ hội '
                         'phù hợp với bạn trên Salio.',
                         style: TextStyle(
-                          color: Color(0xFFE1EFFF),
-                          fontSize: 13,
+                          color: const Color(0xFFE1EFFF),
+                          fontSize: wide ? 17 : 13,
                           height: 1.65,
                         ),
                       ),
@@ -854,6 +910,10 @@ case 1:
                         ),
                         onPressed: () {
                           _keywordFocus.requestFocus();
+                          final target = _keywordFocus.context;
+                          if (target != null) {
+                            Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 300));
+                          }
                         },
                         icon: const Icon(Icons.search_rounded),
                         label: const Text('Bắt đầu tìm kiếm'),
@@ -1286,7 +1346,7 @@ Widget _savedShortcut({bool compact = false}) => ListenableBuilder(
         title: 'Không thể tải việc làm',
         description: _error!,
         buttonText: 'Thử lại',
-        onPressed: () => _loadJobs(),
+        onPressed: () => _loadJobs(page: _failedPage ?? 1),
       );
     }
 
@@ -1316,30 +1376,65 @@ Widget _savedShortcut({bool compact = false}) => ListenableBuilder(
           const SizedBox(height: 10),
         ],
 
-        if (_page < _totalPages)
-          Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: OutlinedButton.icon(
-              onPressed: _loadingMore ? null : () => _loadJobs(loadMore: true),
-              icon: _loadingMore
-                  ? const SizedBox(
-                      width: 17,
-                      height: 17,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.expand_more_rounded),
-              label: Text(_loadingMore ? 'Đang tải...' : 'Xem thêm công việc'),
-            ),
-          ),
-
+        if (_totalPages > 1) _pagination(),
         const SizedBox(height: 11),
-
         Text(
-          'Đang hiển thị ${_jobs.length}/'
-          '$_totalJobs công việc',
+          'Đang hiển thị ${(_page - 1) * _pageSize + 1}–'
+          '${(_page - 1) * _pageSize + _jobs.length}/$_totalJobs công việc',
           style: const TextStyle(color: AppColors.muted, fontSize: 11),
         ),
       ],
+    );
+  }
+
+  Widget _pagination() {
+    // Tối đa 5 số trang để vừa cả màn hình nhỏ.
+    final maxStart = _totalPages > 5 ? _totalPages - 4 : 1;
+    final start = (_page - 2).clamp(1, maxStart).toInt();
+    final end = (start + 4).clamp(1, _totalPages).toInt();
+    Widget pageButton(int page) {
+      final selected = page == _page;
+      return SizedBox(
+        width: 40, height: 40,
+        child: Semantics(
+          selected: selected,
+          child: OutlinedButton(
+            onPressed: selected ? null : () => _goToPage(page),
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(40, 40),
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.blue,
+              disabledBackgroundColor: AppColors.blue,
+              disabledForegroundColor: Colors.white,
+              side: BorderSide(color: selected ? AppColors.blue : AppColors.border),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text('$page', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        children: [
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 5, runSpacing: 6,
+            children: [
+              IconButton(tooltip: 'Trang trước', onPressed: _page > 1 ? () => _goToPage(_page - 1) : null,
+                icon: const Icon(Icons.chevron_left_rounded)),
+              for (int i = start; i <= end; i++) pageButton(i),
+              IconButton(tooltip: 'Trang sau', onPressed: _page < _totalPages ? () => _goToPage(_page + 1) : null,
+                icon: const Icon(Icons.chevron_right_rounded)),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text('Trang $_page/$_totalPages', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+        ],
+      ),
     );
   }
 

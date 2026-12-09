@@ -284,9 +284,8 @@ class _CandidateCompanyDetailScreenState
       );
     }
 
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
+    return Align(
+      alignment: Alignment.centerRight,
       child: FilledButton.icon(
         onPressed: widget.onEdit,
         icon: const Icon(Icons.edit_outlined),
@@ -294,6 +293,8 @@ class _CandidateCompanyDetailScreenState
         style: FilledButton.styleFrom(
           backgroundColor: const Color(0xFF548BD0),
           foregroundColor: Colors.white,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -502,7 +503,11 @@ class _CandidateCompanyDetailScreenState
                 'Thông tin liên hệ',
                 Icons.location_on_outlined,
                 'Địa chỉ: ${_displayText(company['address'])}\n'
+                'Tỉnh / thành phố: ${_displayText(company['city'])}\n'
+                'Email công ty: ${_displayText(company['email'])}\n'
+                'Số điện thoại: ${_displayText(company['phone'])}\n'
                 'Website: ${_displayText(company['website'])}'
+                "${_isOwner ? '\nMã số thuế: ${_displayText(company['taxCode'])}' : ''}"
                 "${company['companySize'] != null ? '\nQuy mô: ${company['companySize']} nhân viên' : ''}",
               ),
 

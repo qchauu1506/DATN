@@ -1,3 +1,5 @@
+import 'package:frontend/features/recruiter/widgets/recruiter_page_banner.dart';
+import 'package:frontend/core/config/salio_assets.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/recruiter_applicant_api.dart';
@@ -187,54 +189,15 @@ class _RecruiterApplicantsPanelState extends State<RecruiterApplicantsPanel> {
   // HEADER
   // ======================================
 
-  Widget _header() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEAF4FF), Color(0xFFF6FAFF)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(Icons.groups_2_outlined, color: _blue, size: 29),
-          ),
-          const SizedBox(width: 16),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Quản lý ứng viên',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Xem hồ sơ, CV và theo dõi '
-                  'quá trình sơ tuyển.',
-                  style: TextStyle(color: _muted, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _header() => RecruiterPageBanner(
+    title: 'Quản lý ứng viên',
+    subtitle: 'Xem hồ sơ, CV và theo dõi quá trình sơ tuyển theo từng vị trí.',
+    imagePath: SalioAssets.recruiterApplicants,
+    trailing: Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(_loading || _error != null ? '—' : '$_total', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
+      const Text('Hồ sơ phù hợp bộ lọc', style: TextStyle(color: Colors.white, fontSize: 12)),
+    ])),
+  );
 
   // ======================================
   // BỘ LỌC
@@ -441,14 +404,7 @@ class _RecruiterApplicantsPanelState extends State<RecruiterApplicantsPanel> {
   }
 
   Widget _table(List<RecruiterApplication> apps) {
-    return Container(
-      decoration: BoxDecoration(color: Colors.white,
-        borderRadius: BorderRadius.circular(18), border: Border.all(color: _border)),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
+    return RecruiterWideTable(child: DataTable(
             showCheckboxColumn: false,
             columnSpacing: 22, horizontalMargin: 18,
             headingRowColor: WidgetStateProperty.all(_lightBlue),
@@ -490,10 +446,7 @@ class _RecruiterApplicantsPanelState extends State<RecruiterApplicantsPanel> {
                   label: const Text('Xem hồ sơ'))),
               ],
             )).toList(),
-          ),
-        ),
-      ),
-    );
+    ));
   }
 
   Widget _viewAndPageSize() {
@@ -568,12 +521,10 @@ class _RecruiterApplicantsPanelState extends State<RecruiterApplicantsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return RecruiterPageLayout(
+      banner: _header(),
+      gap: 18,
       children: [
-        _header(),
-
-        const SizedBox(height: 18),
 
         _filters(),
 

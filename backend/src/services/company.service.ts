@@ -1,36 +1,20 @@
 import { Types } from "mongoose";
 import type { HydratedDocument } from "mongoose";
+import { Company } from "../models/company.model";
+import type { ICompany } from "../models/company.model";
+import type { CreateCompanyInput, UpdateCompanyInput } from "../validators/company.validator";
 
-import {
-  Company,
-} from "../models/company.model";
-
-import type {
-  ICompany,
-} from "../models/company.model";
-
-import type {
-  CreateCompanyInput,
-  UpdateCompanyInput,
-} from "../validators/company.validator";
-
-// Các lỗi nghiệp vụ
 export class CompanyAlreadyExistsError extends Error {
-  constructor() {
-    super("Bạn đã có hồ sơ công ty");
-  }
+  constructor() { super("Bạn đã có hồ sơ công ty"); }
 }
-
 export class CompanyNotFoundError extends Error {
-  constructor() {
-    super("Bạn chưa tạo hồ sơ công ty");
-  }
+  constructor() { super("Bạn chưa tạo hồ sơ công ty"); }
+}
+export class CompanySuspendedError extends Error {
+  constructor() { super("Công ty đang bị tạm khóa. Vui lòng liên hệ quản trị viên."); }
 }
 
-// Định dạng dữ liệu trả về cho frontend
-const formatCompany = (
-  company: HydratedDocument<ICompany>
-) => ({
+const formatCompany = (company: HydratedDocument<ICompany>) => ({
   id: String(company._id),
   recruiterId: String(company.recruiterId),
   name: company.name,
@@ -40,76 +24,39 @@ const formatCompany = (
   description: company.description ?? "",
   website: company.website ?? "",
   logoUrl: company.logoUrl ?? null,
+  taxCode: company.taxCode ?? "",
+  email: company.email ?? "",
+  phone: company.phone ?? "",
+  city: company.city ?? "",
+  status: company.status ?? "active",
+  moderationReason: company.moderationReason ?? "",
   createdAt: company.createdAt,
   updatedAt: company.updatedAt,
 });
 
-// ==================================
-// 1. TẠO CÔNG TY
-// ==================================
-
-export const createCompany = async (
-  recruiterId: string,
-  input: CreateCompanyInput
-) => {
-  const existing = await Company.exists({
-    recruiterId,
-  });
-
-  if (existing) {
-    throw new CompanyAlreadyExistsError();
-  }
-
-  const company = await Company.create({
-    ...input,
-    recruiterId: new Types.ObjectId(recruiterId),
-  });
-
+export const createCompany = async (recruiterId: string, input: CreateCompanyInput) => {
+  const existing = await Company.exists({ recruiterId });
+  if (existing) throw new CompanyAlreadyExistsError();
+  const company = await Company.create({ ...input, recruiterId: new Types.ObjectId(recruiterId) });
   return formatCompany(company);
 };
 
-// ==================================
-// 2. LẤY CÔNG TY CỦA MÌNH
-// ==================================
-
-export const getMyCompany = async (
-  recruiterId: string
-) => {
-  const company = await Company.findOne({
-    recruiterId,
-  });
-
-  if (!company) {
-    throw new CompanyNotFoundError();
-  }
-
+export const getMyCompany = async (recruiterId: string) => {
+  const company = await Company.findOne({ recruiterId });
+  if (!company) throw new CompanyNotFoundError();
   return formatCompany(company);
 };
 
-// ==================================
-// 3. CẬP NHẬT CÔNG TY
-// ==================================
-
-export const updateMyCompany = async (
-  recruiterId: string,
-  input: UpdateCompanyInput
-) => {
+export const updateMyCompany = async (recruiterId: string, input: UpdateCompanyInput) => {
+  // Kiểm tra ngay trong điều kiện cập nhật để không ghi vào công ty đã bị khóa.
   const company = await Company.findOneAndUpdate(
-    {
-      recruiterId,
-    },
-    {
-      $set: input,
-    },
-    {
-      new: true,
-      runValidators: true,
-    }
+    { recruiterId, status: { $ne: "suspended" } },
+    { $set: input },
+    { returnDocument: "after", runValidators: true }
   );
-
   if (!company) {
+    if (await Company.exists({ recruiterId })) throw new CompanySuspendedError();
     throw new CompanyNotFoundError();
   }
-
   return formatCompany(company);
 };

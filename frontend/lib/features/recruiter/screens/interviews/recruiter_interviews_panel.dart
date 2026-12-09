@@ -1,3 +1,5 @@
+import 'package:frontend/features/recruiter/widgets/recruiter_page_banner.dart';
+import 'package:frontend/core/config/salio_assets.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/recruiter_applicant_api.dart';
@@ -451,60 +453,33 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
     );
   }
 
-  Widget _header() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEAF4FF), Color(0xFFF6FAFF)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 55,
-            height: 55,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.event_available_outlined,
-              color: _blue,
-              size: 29,
-            ),
-          ),
-          const SizedBox(width: 15),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Lịch phỏng vấn',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Đặt lịch, theo dõi và đánh giá '
-                  'kết quả phỏng vấn.',
-                  style: TextStyle(color: _muted, height: 1.5),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _header() => RecruiterPageBanner(
+    title: 'Lịch phỏng vấn',
+    subtitle: 'Chủ động kết nối ứng viên, sắp xếp cuộc hẹn và quản lý kết quả tuyển dụng.',
+    imagePath: SalioAssets.recruiterInterviews,
+    actions: [
+      FilledButton.icon(onPressed: _openingCreate ? null : _createInterview, icon: const Icon(Icons.add_rounded), label: Text(_openingCreate ? 'Đang tải ứng viên...' : 'Đặt lịch phỏng vấn'), style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _navy, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), tapTargetSize: MaterialTapTargetSize.padded, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+      OutlinedButton.icon(onPressed: _openTemplates, icon: const Icon(Icons.description_outlined), label: const Text('Mẫu thư mời'), style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70), minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), tapTargetSize: MaterialTapTargetSize.padded, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+    ],
+  );
 
-  Widget _statChip(String label, int count, Color color) {
+  Widget _summary(int scheduled, int completed, int cancelled) => LayoutBuilder(builder: (context, box) {
+    final items = [
+      ('Đã lên lịch', scheduled, _blue, Icons.event_available_outlined),
+      ('Hoàn tất', completed, const Color(0xFF278B71), Icons.task_alt_outlined),
+      ('Đã hủy', cancelled, const Color(0xFFBE6570), Icons.event_busy_outlined),
+      ('Yêu cầu đổi lịch', _feedbackByApplication.values.where((item) => item.status == 'reschedule_requested').length, const Color(0xFFB47A2F), Icons.event_repeat_outlined),
+    ];
+    final columns = box.maxWidth >= 760 ? 4 : box.maxWidth >= 330 ? 2 : 1;
+    final width = (box.maxWidth - 12 * (columns - 1)) / columns;
+    return Wrap(spacing: 12, runSpacing: 12, children: [for (var i = 0; i < items.length; i++) Container(width: width, padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _border), borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(items[i].$4, color: items[i].$3, size: 27), const SizedBox(height: 12),
+      Text(_loading || _error != null || (i == 3 && _feedbackError != null) ? '—' : '${items[i].$2}', style: TextStyle(color: items[i].$3, fontSize: 28, fontWeight: FontWeight.w800)),
+      Text(items[i].$1, style: const TextStyle(color: _muted, fontSize: 12)),
+    ]))]);
+  });
+
+  Widget _labelChip(String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       decoration: BoxDecoration(
@@ -512,7 +487,7 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
         borderRadius: BorderRadius.circular(13),
       ),
       child: Text(
-        '$label: $count',
+        label,
         style: TextStyle(color: color, fontWeight: FontWeight.w700),
       ),
     );
@@ -594,8 +569,8 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _statChip(interview.statusLabel, 1, color),
-              _statChip(interview.modeLabel, 1, const Color(0xFF8266B9)),
+              _labelChip(interview.statusLabel, color),
+              _labelChip(interview.modeLabel, const Color(0xFF8266B9)),
             ],
           ),
 
@@ -626,16 +601,31 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
             Wrap(
               spacing: 9,
               runSpacing: 9,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => _editInterview(entry),
                   icon: const Icon(Icons.edit_calendar_outlined, size: 18),
                   label: const Text('Đổi lịch'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: VisualDensity.standard,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
                 ),
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => _cancelInterview(entry),
                   icon: const Icon(Icons.event_busy_outlined, size: 18),
                   label: const Text('Hủy lịch'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: VisualDensity.standard,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
                 ),
                 if (canComplete) ...[
                   FilledButton.icon(
@@ -644,6 +634,13 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
                         : () => _completeInterview(entry, 'hired'),
                     icon: const Icon(Icons.check_circle_outline, size: 18),
                     label: const Text('Đã tuyển'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.standard,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: busy
@@ -651,6 +648,13 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
                         : () => _completeInterview(entry, 'rejected'),
                     icon: const Icon(Icons.close_rounded, size: 18),
                     label: const Text('Không phù hợp'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.standard,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
                   ),
                 ],
               ],
@@ -714,87 +718,16 @@ class _RecruiterInterviewsPanelState extends State<RecruiterInterviewsPanel> {
         .where((entry) => entry.interview?.status == 'cancelled')
         .length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return RecruiterPageLayout(
+      banner: _header(),
+      gap: 19,
       children: [
-        _header(),
 
-        const SizedBox(height: 19),
-
-        Wrap(
-          spacing: 9,
-          runSpacing: 9,
-          children: [
-            _statChip('Đã lên lịch', scheduled, _blue),
-            _statChip('Hoàn tất', completed, const Color(0xFF278B71)),
-            _statChip('Đã hủy', cancelled, const Color(0xFFBE6570)),
-          ],
-        ),
-
-        const SizedBox(height: 13),
-
-        if (_feedbackError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              'Chưa tải được phản hồi ứng viên: $_feedbackError',
-              style: const TextStyle(color: Color(0xFFB85266), fontSize: 12),
-            ),
-          )
-        else
-          _statChip(
-            'Yêu cầu đổi lịch',
-            _feedbackByApplication.values
-                .where((item) => item.status == 'reschedule_requested')
-                .length,
-            const Color(0xFFB47A2F),
-          ),
-
-        const SizedBox(height: 20),
-
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _openTemplates,
-            icon: const Icon(Icons.description_outlined),
-            label: const Text('Mẫu thư mời phỏng vấn'),
-          ),
-        ),
+        _summary(scheduled, completed, cancelled),
+        const SizedBox(height: 14),
+        if (_feedbackError != null) Text('Chưa tải được phản hồi ứng viên: $_feedbackError', style: const TextStyle(color: Color(0xFFB85266), fontSize: 12)),
+        Row(children: [const Expanded(child: Text('Danh sách lịch phỏng vấn', style: TextStyle(color: _navy, fontSize: 19, fontWeight: FontWeight.w800))), IconButton(tooltip: 'Làm mới', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded, color: _blue))]),
         const SizedBox(height: 12),
-
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _openingCreate ? null : _createInterview,
-                icon: _openingCreate
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.add_rounded),
-                label: Text(
-                  _openingCreate
-                      ? 'Đang tải ứng viên...'
-                      : 'Đặt lịch phỏng vấn',
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            IconButton(
-              tooltip: 'Làm mới',
-              onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh_rounded, color: _blue),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
         const Padding(
           padding: EdgeInsets.only(left: 3, bottom: 8),
           child: Text(

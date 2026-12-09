@@ -85,7 +85,7 @@ class _RecruiterJobEditorScreenState
     'intern': 'Thực tập sinh',
     'fresher': 'Mới ra trường',
     'junior': 'Junior',
-    'middle': 'Middle',
+    'mid': 'Middle',
     'senior': 'Senior',
   };
 

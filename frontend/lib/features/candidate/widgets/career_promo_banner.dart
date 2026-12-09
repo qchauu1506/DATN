@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/salio_banner.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/config/salio_assets.dart';
@@ -9,11 +10,12 @@ import '../../../core/config/salio_assets.dart';
 class CareerPromoBanner extends StatefulWidget {
   final Widget welcomeBanner;
   final double height;
+  final bool edgeToEdge;
   final VoidCallback onHighSalary;
   final VoidCallback onNewest;
   final VoidCallback onOpenCv;
 
-  const CareerPromoBanner({super.key, required this.welcomeBanner, required this.height, required this.onHighSalary, required this.onNewest, required this.onOpenCv});
+  const CareerPromoBanner({super.key, required this.welcomeBanner, required this.height, required this.onHighSalary, required this.onNewest, required this.onOpenCv, this.edgeToEdge = false});
 
   @override
   State<CareerPromoBanner> createState() => _CareerPromoBannerState();
@@ -58,31 +60,31 @@ class _CareerPromoBannerState extends State<CareerPromoBanner> {
 
   Widget _slide({required String tag, required String title, required String description, required String button, required IconData icon, required String image, required List<Color> colors, required VoidCallback onTap}) {
     return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 640;
+      final wide = widget.edgeToEdge;
       return Material(
         color: colors.first,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(widget.edgeToEdge ? 0 : 30),
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: BoxDecoration(
             gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
             image: DecorationImage(image: AssetImage(image), fit: BoxFit.cover,
-              colorFilter: ColorFilter.mode(colors.first.withValues(alpha: .68), BlendMode.srcOver),
+              colorFilter: ColorFilter.mode(const Color(0xFF101C39).withValues(alpha: .56), BlendMode.srcOver),
               onError: (_, __) {}),
           ),
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.all(wide ? 34 : 20),
+              padding: EdgeInsets.symmetric(horizontal: wide ? SalioBanner.webInset(constraints.maxWidth) : 20, vertical: wide ? 26 : 20),
               child: Row(children: [
                 Expanded(
                   flex: 3,
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(tag, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+                    Text(tag, style: TextStyle(color: Colors.white, fontSize: wide ? 14 : 11, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
                     const SizedBox(height: 12),
-                    Text(title, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: wide ? 34 : 25, height: 1.2)),
+                    Text(title, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: wide ? SalioBanner.webTitle(constraints.maxWidth) : 25, height: 1.2)),
                     const SizedBox(height: 12),
-                    Text(description, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.5)),
+                    Text(description, style: TextStyle(color: Colors.white, fontSize: wide ? 17 : 13, height: 1.5)),
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: onTap,
@@ -92,7 +94,7 @@ class _CareerPromoBannerState extends State<CareerPromoBanner> {
                     ),
                   ]),
                 ),
-                if (wide) ...[
+                if (wide && constraints.maxWidth >= 1200) ...[
                   const SizedBox(width: 20),
                   Expanded(flex: 2, child: const SizedBox.shrink()),
                 ],

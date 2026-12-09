@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_reports_api.dart';
 import '../../data/admin_moderation_api.dart';
@@ -82,7 +83,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: const Color(0xFFF0EEFC),
+          color: const Color(0xFFE8E2FA),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(icon, color: _purple, size: 21),
@@ -122,43 +123,16 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
         _ => Colors.white,
       };
 
-  Widget _hero(AdminViolationReport report) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF303F80), Color(0xFF7664BE)],
-        ),
-        borderRadius: BorderRadius.circular(23),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('SALIO · HỒ SƠ BÁO CÁO', style: TextStyle(
-          color: Color(0xFFDDD8FF), fontSize: 11,
-          fontWeight: FontWeight.w800, letterSpacing: 1.2,
-        )),
-        const SizedBox(height: 10),
-        Text(report.reasonLabel, style: const TextStyle(
-          color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800,
-        )),
-        const SizedBox(height: 8),
-        Text('Đối tượng: ${report.typeLabel}', style: const TextStyle(
-          color: Color(0xFFECE9FF), height: 1.5,
-        )),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: _statusColor(report.status).withValues(alpha: 0.22),
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Text(report.statusLabel, style: const TextStyle(
-            color: Colors.white, fontWeight: FontWeight.w800,
-          )),
-        ),
-      ]),
-    );
-  }
+  Widget _hero(AdminViolationReport report) => SalioBanner(
+    compactDetail: true, mobileMinHeight: 195, mobileTitleSize: 27,
+    pastel: true, imagePath: 'assets/images/admin_banner.jpg',
+    eyebrow: 'SALIO  /  HỒ SƠ BÁO CÁO', title: report.reasonLabel,
+    subtitle: 'Đối tượng: ${report.typeLabel}',
+    actions: [Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(color: Color.lerp(Colors.white, _statusColor(report.status), .19), borderRadius: BorderRadius.circular(30)),
+      child: Text(report.statusLabel, style: const TextStyle(color: _navy, fontWeight: FontWeight.w800)))],
+    trailing: const Icon(Icons.fact_check_outlined, color: _purple, size: 76),
+  );
 
   Future<void> _openTarget(AdminViolationReport report) async {
     if (report.targetId.isEmpty) return;
@@ -476,12 +450,15 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
     final targetName = info.target['title'] ?? info.target['name']
         ?? report.targetName;
     return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [Center(child: ConstrainedBox(
+      padding: EdgeInsets.zero,
+      children: [
+          SalioContent(maxWidth: 950,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: _hero(report)),
+Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 950),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _hero(report),
-          const SizedBox(height: 17),
+          
           LayoutBuilder(builder: (context, constraints) {
             final widgets = <Widget>[
               _panel(child: Column(
@@ -556,7 +533,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
           _actions(info),
           const SizedBox(height: 30),
         ]),
-      ))],
+      )))],
     );
   }
 

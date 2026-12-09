@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 
 import '../../data/admin_dashboard_api.dart';
 import 'admin_dashboard_charts.dart';
@@ -7,12 +8,14 @@ class AdminDashboardPanel extends StatefulWidget {
   final String accessToken;
   final String dashboardPath;
   final Widget? header;
+  final Widget? headerActions;
 
   const AdminDashboardPanel({
     super.key,
     required this.accessToken,
     this.dashboardPath = '/api/admin/dashboard',
     this.header,
+    this.headerActions,
   });
 
   @override
@@ -135,11 +138,11 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
     return SizedBox(
       width: width,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 130),
+        constraints: const BoxConstraints(minHeight: 145),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [Colors.white, Color.lerp(Colors.white, item.color, .065)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
-          border: Border.all(color: item.color.withValues(alpha: .18)),
+          gradient: LinearGradient(colors: [Colors.white, Color.lerp(Colors.white, item.color, .18)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          border: Border.all(color: item.color.withValues(alpha: .27)),
           borderRadius: BorderRadius.circular(19),
         ),
         child: Column(
@@ -148,7 +151,7 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: item.color.withValues(alpha: 0.10),
+                color: item.color.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(item.icon, size: 22, color: item.color),
@@ -232,15 +235,18 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
         onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.zero,
           children: [
-            Center(
+          SalioBannerSlot(child: widget.header ?? _header()),
+
+            Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1120),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    widget.header ?? _header(),
+                    
+                    if (widget.headerActions != null) widget.headerActions!,
                     const SizedBox(height: 16),
                     Row(children: [
                       const Expanded(
@@ -315,7 +321,7 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
                   ],
                 ),
               ),
-            ),
+            )),
           ],
         ),
       ),

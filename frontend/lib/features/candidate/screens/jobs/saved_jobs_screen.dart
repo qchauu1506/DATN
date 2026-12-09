@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/salio_banner.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/job_model.dart';
 import '../../data/saved_jobs_api.dart';
@@ -9,10 +10,12 @@ import '../../widgets/saved_job_button.dart';
 class SavedJobsScreen extends StatefulWidget {
   final SavedJobsController controller;
   final ValueChanged<JobModel> onOpen;
+  final VoidCallback? onBackToDiscovery;
   const SavedJobsScreen({
     super.key,
     required this.controller,
     required this.onOpen,
+    this.onBackToDiscovery,
   });
   @override
   State<SavedJobsScreen> createState() => _SavedJobsScreenState();
@@ -92,51 +95,18 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
       onRefresh: _refresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(18),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1160),
+        padding: EdgeInsets.zero,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SalioBannerSlot(mobilePadding: 18, child: SalioBanner(
+            imagePath: 'assets/images/newest_banner.jpg', eyebrow: 'SALIO  /  CƠ HỘI CỦA BẠN',
+            title: 'Việc làm đã lưu', subtitle: 'Xem lại các công việc bạn quan tâm bất cứ lúc nào.', mobileMinHeight: 185,
+          )),
+          SalioContent(maxWidth: 1160,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: AppColors.lightBlue,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.bookmark_rounded,
-                        size: 34,
-                        color: AppColors.blue,
-                      ),
-                      SizedBox(width: 15),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Cơ hội dành cho bạn',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Xem lại các công việc bạn quan tâm bất cứ lúc nào.',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 22),
+
                 FutureBuilder<SavedJobsPageData>(
                   future: _future,
                   builder: (context, snap) {
@@ -190,7 +160,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                             const Text('Bạn chưa lưu việc làm nào.'),
                             const SizedBox(height: 12),
                             FilledButton(
-                              onPressed: () => Navigator.of(context).pop(),
+                              onPressed: widget.onBackToDiscovery ?? () => Navigator.of(context).pop(),
                               child: const Text('Quay lại khám phá'),
                             ),
                           ],
@@ -209,10 +179,13 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (jobs.isNotEmpty)
-                          JobGrid(
-                            jobs: jobs,
-                            onOpen: widget.onOpen,
-                            savedJobs: widget.controller,
+                          SizedBox(
+                            width: double.infinity,
+                            child: JobGrid(
+                              jobs: jobs,
+                              onOpen: widget.onOpen,
+                              savedJobs: widget.controller,
+                            ),
                           ),
                         if (unavailable.isNotEmpty) ...[
                           const SizedBox(height: 22),
@@ -267,7 +240,7 @@ class _SavedJobsScreenState extends State<SavedJobsScreen> {
               ],
             ),
           ),
-        ),
+        ]),
       ),
     ),
   );
