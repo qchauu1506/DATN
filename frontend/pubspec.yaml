@@ -18,6 +18,9 @@ dependencies:
   http_parser: ^4.1.2
   pdfrx: 2.2.24
   printing: ^5.14.3
+  speech_to_text: ^7.4.0
+  flutter_markdown_plus: ^1.1.0
+  markdown: ^7.3.0
 
 dev_dependencies:
   flutter_test:
@@ -34,3 +37,4 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/career/

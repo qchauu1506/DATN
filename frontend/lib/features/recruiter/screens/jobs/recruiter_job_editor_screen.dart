@@ -1,9 +1,9 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../shared/data/job_cover_api.dart';
+import '../../../shared/ai/poster_generator_screen.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/data/auth_api.dart';
@@ -25,8 +25,7 @@ class RecruiterJobEditorScreen extends StatefulWidget {
       _RecruiterJobEditorScreenState();
 }
 
-class _RecruiterJobEditorScreenState
-    extends State<RecruiterJobEditorScreen> {
+class _RecruiterJobEditorScreenState extends State<RecruiterJobEditorScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _title = TextEditingController();
@@ -67,7 +66,6 @@ class _RecruiterJobEditorScreenState
   String? _coverError;
   bool get _coverChanged => _newCover != null || _removeCover;
 
-
   static const _workplaceOptions = {
     'onsite': 'Tại văn phòng',
     'hybrid': 'Kết hợp',
@@ -93,9 +91,7 @@ class _RecruiterJobEditorScreenState
   void initState() {
     super.initState();
 
-    _api = RecruiterManagementApi(
-      widget.accessToken,
-    );
+    _api = RecruiterManagementApi(widget.accessToken);
 
     final job = widget.job;
 
@@ -107,16 +103,12 @@ class _RecruiterJobEditorScreenState
       _location.text = job.location;
       _hiringCount.text = job.hiringCount.toString();
 
-      _salaryMin.text =
-          job.salaryMin?.toStringAsFixed(0) ?? '';
-      _salaryMax.text =
-          job.salaryMax?.toStringAsFixed(0) ?? '';
+      _salaryMin.text = job.salaryMin?.toStringAsFixed(0) ?? '';
+      _salaryMax.text = job.salaryMax?.toStringAsFixed(0) ?? '';
 
       _salaryNegotiable = job.salaryNegotiable;
 
-      _workplaceType = job.workplaceType.isEmpty
-          ? 'onsite'
-          : job.workplaceType;
+      _workplaceType = job.workplaceType.isEmpty ? 'onsite' : job.workplaceType;
 
       _employmentType = job.employmentType.isEmpty
           ? 'full_time'
@@ -130,9 +122,7 @@ class _RecruiterJobEditorScreenState
       _deadline = job.applicationDeadline;
     } else {
       _hiringCount.text = '1';
-      _deadline = DateTime.now().add(
-        const Duration(days: 30),
-      );
+      _deadline = DateTime.now().add(const Duration(days: 30));
     }
 
     _loadCategories();
@@ -157,8 +147,7 @@ class _RecruiterJobEditorScreenState
     super.dispose();
   }
 
-  String _text(dynamic value) =>
-      value?.toString() ?? '';
+  String _text(dynamic value) => value?.toString() ?? '';
 
   Future<void> _loadCategories() async {
     setState(() {
@@ -171,9 +160,7 @@ class _RecruiterJobEditorScreenState
 
       if (!mounted) return;
 
-      final ids = items
-          .map((e) => _text(e['id'] ?? e['_id']))
-          .toSet();
+      final ids = items.map((e) => _text(e['id'] ?? e['_id'])).toSet();
 
       setState(() {
         _categories = items;
@@ -200,16 +187,11 @@ class _RecruiterJobEditorScreenState
   Future<void> _chooseDeadline() async {
     final now = DateTime.now();
 
-    final today = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    );
+    final today = DateTime(now.year, now.month, now.day);
 
-    final initial =
-        _deadline != null && !_deadline!.isBefore(today)
-            ? _deadline!
-            : today.add(const Duration(days: 1));
+    final initial = _deadline != null && !_deadline!.isBefore(today)
+        ? _deadline!
+        : today.add(const Duration(days: 1));
 
     final result = await showDatePicker(
       context: context,
@@ -222,14 +204,7 @@ class _RecruiterJobEditorScreenState
     if (result == null || !mounted) return;
 
     setState(() {
-      _deadline = DateTime(
-        result.year,
-        result.month,
-        result.day,
-        23,
-        59,
-        59,
-      );
+      _deadline = DateTime(result.year, result.month, result.day, 23, 59, 59);
     });
   }
 
@@ -252,11 +227,8 @@ class _RecruiterJobEditorScreenState
     return null;
   }
 
-
   String? _positiveInt(String? value) {
-    final result = int.tryParse(
-      (value ?? '').trim(),
-    );
+    final result = int.tryParse((value ?? '').trim());
 
     if (result == null || result < 1 || result > 1000) {
       return 'Nhập số nguyên từ 1 đến 1000.';
@@ -348,10 +320,8 @@ class _RecruiterJobEditorScreenState
         decoration: InputDecoration(labelText: title),
         items: values.entries
             .map(
-              (entry) => DropdownMenuItem(
-                value: entry.key,
-                child: Text(entry.value),
-              ),
+              (entry) =>
+                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
             )
             .toList(),
         onChanged: (selected) {
@@ -364,13 +334,18 @@ class _RecruiterJobEditorScreenState
   }
 
   Future<void> _loadCover(String id) async {
-    setState(() { _loadingCover = true; _coverError = null; });
+    setState(() {
+      _loadingCover = true;
+      _coverError = null;
+    });
     try {
       final bytes = await _coverApi.getCover(id, token: widget.accessToken);
       if (!mounted) return;
       setState(() => _storedCover = bytes);
     } catch (error) {
-      if (mounted) setState(() => _coverError = 'Không tải được ảnh hiện tại: $error');
+      if (mounted) {
+        setState(() => _coverError = 'Không tải được ảnh hiện tại: $error');
+      }
     } finally {
       if (mounted) setState(() => _loadingCover = false);
     }
@@ -378,19 +353,32 @@ class _RecruiterJobEditorScreenState
 
   Future<void> _pickCover() async {
     if (_saving || _pickingCover || _loadingCover) return;
-    setState(() { _pickingCover = true; _coverError = null; });
+    setState(() {
+      _pickingCover = true;
+      _coverError = null;
+    });
     try {
       final selected = await FilePicker.pickFiles(
-        type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
-        withData: true, allowMultiple: false,
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+        withData: true,
+        allowMultiple: false,
       );
       if (!mounted || selected == null || selected.files.isEmpty) return;
       final file = selected.files.single;
       final bytes = file.bytes;
-      if (bytes == null || file.size > JobCoverApi.maxBytes || bytes.length > JobCoverApi.maxBytes || JobCoverApi.mimeFor(bytes) == null) {
-        throw const ApiException('Chỉ nhận ảnh JPG, PNG hoặc WebP hợp lệ, tối đa 2 MB.');
+      if (bytes == null ||
+          file.size > JobCoverApi.maxBytes ||
+          bytes.length > JobCoverApi.maxBytes ||
+          JobCoverApi.mimeFor(bytes) == null) {
+        throw const ApiException(
+          'Chỉ nhận ảnh JPG, PNG hoặc WebP hợp lệ, tối đa 2 MB.',
+        );
       }
-      setState(() { _newCover = bytes; _removeCover = false; });
+      setState(() {
+        _newCover = bytes;
+        _removeCover = false;
+      });
     } catch (error) {
       if (mounted) setState(() => _coverError = error.toString());
     } finally {
@@ -417,45 +405,231 @@ class _RecruiterJobEditorScreenState
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(13),
-          child: AspectRatio(aspectRatio: 3,
-            child: ColoredBox(color: AppColors.lightBlue,
-              child: _loadingCover || _pickingCover
-                ? const Center(child: CircularProgressIndicator())
-                : bytes != null
-                  ? Image.memory(bytes, width: double.infinity, fit: BoxFit.cover, alignment: Alignment.center, errorBuilder: (_, __, ___) => const Center(child: Text('Không thể xem trước ảnh.')))
-                  : const Center(child: Icon(Icons.wallpaper_outlined, size: 36, color: AppColors.blue)),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: AspectRatio(
+              aspectRatio: 3,
+              child: ColoredBox(
+                color: AppColors.lightBlue,
+                child: _loadingCover || _pickingCover
+                    ? const Center(child: CircularProgressIndicator())
+                    : bytes != null
+                    ? Image.memory(
+                        bytes,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                        errorBuilder: (_, __, ___) => const Center(
+                          child: Text('Không thể xem trước ảnh.'),
+                        ),
+                      )
+                    : const Center(
+                        child: Icon(
+                          Icons.wallpaper_outlined,
+                          size: 36,
+                          color: AppColors.blue,
+                        ),
+                      ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        const Text('Ảnh quảng bá (không bắt buộc)', style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, fontSize: 14)),
-        const SizedBox(height: 6),
-        const Text('JPG, PNG, WebP · Tối đa 2 MB · Khuyến nghị 1200 × 400 px. Ảnh chỉ được lưu khi bạn lưu hoặc đăng tin.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5)),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(onPressed: enabled ? _pickCover : null, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(bytes == null ? 'Chọn ảnh' : 'Đổi ảnh')),
-          if (bytes != null) TextButton.icon(onPressed: enabled ? () => setState(() { _newCover = null; _removeCover = _storedCover != null; _coverError = null; }) : null, icon: const Icon(Icons.delete_outline), label: const Text('Xóa ảnh')),
-          if (_coverChanged) TextButton(onPressed: enabled ? () => setState(() { _newCover = null; _removeCover = false; _coverError = null; }) : null, child: const Text('Hoàn tác')),
-          if (_coverError != null && (widget.job?.id ?? _createdDraftId) != null && !_coverChanged) TextButton(onPressed: enabled ? () => _loadCover((widget.job?.id ?? _createdDraftId)!) : null, child: const Text('Tải lại ảnh')),
-        ]),
-        if (_coverError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_coverError!, style: const TextStyle(color: Color(0xFFB65261)))),
-        if (_coverChanged) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Thay đổi ảnh chưa lưu.', style: TextStyle(color: AppColors.blue, fontSize: 12))),
-      ]),
+          const SizedBox(height: 12),
+          const Text(
+            'Ảnh quảng bá (không bắt buộc)',
+            style: TextStyle(
+              color: AppColors.navy,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'JPG, PNG, WebP · Tối đa 2 MB · Khuyến nghị 1200 × 400 px. Ảnh chỉ được lưu khi bạn lưu hoặc đăng tin.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: enabled ? _pickCover : null,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(bytes == null ? 'Chọn ảnh' : 'Đổi ảnh'),
+              ),
+              if (bytes != null)
+                TextButton.icon(
+                  onPressed: enabled
+                      ? () => setState(() {
+                          _newCover = null;
+                          _removeCover = _storedCover != null;
+                          _coverError = null;
+                        })
+                      : null,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Xóa ảnh'),
+                ),
+              if (_coverChanged)
+                TextButton(
+                  onPressed: enabled
+                      ? () => setState(() {
+                          _newCover = null;
+                          _removeCover = false;
+                          _coverError = null;
+                        })
+                      : null,
+                  child: const Text('Hoàn tác'),
+                ),
+              if (_coverError != null &&
+                  (widget.job?.id ?? _createdDraftId) != null &&
+                  !_coverChanged)
+                TextButton(
+                  onPressed: enabled
+                      ? () => _loadCover((widget.job?.id ?? _createdDraftId)!)
+                      : null,
+                  child: const Text('Tải lại ảnh'),
+                ),
+            ],
+          ),
+          if (_coverError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _coverError!,
+                style: const TextStyle(color: Color(0xFFB65261)),
+              ),
+            ),
+          if (_coverChanged)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Thay đổi ảnh chưa lưu.',
+                style: TextStyle(color: AppColors.blue, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openPosterGenerator() async {
+    if (_saving || _loadingCover || _pickingCover) return;
+    final title = _title.text.trim();
+    final minimum = int.tryParse(_salaryMin.text.trim());
+    final maximum = int.tryParse(_salaryMax.text.trim());
+    String? message;
+    if (title.isEmpty || title.length > 200) {
+      message = 'Nhập chức danh tuyển dụng (tối đa 200 ký tự).';
+    } else if (_money(_salaryMin.text) != null ||
+        _money(_salaryMax.text) != null) {
+      message = 'Vui lòng nhập mức lương hợp lệ.';
+    } else if (!_salaryNegotiable &&
+        minimum != null &&
+        maximum != null &&
+        minimum > maximum) {
+      message = 'Lương tối thiểu không được lớn hơn tối đa.';
+    } else if (_hiringCount.text.trim().isNotEmpty &&
+        _positiveInt(_hiringCount.text) != null) {
+      message = 'Số lượng tuyển phải từ 1 đến 1000.';
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    final count = int.tryParse(_hiringCount.text.trim());
+    final draft = <String, dynamic>{
+      'title': title,
+      'description': _description.text.trim(),
+      'requirements': _requirements.text.trim(),
+      'benefits': _benefits.text.trim(),
+      'location': _location.text.trim(),
+      'salaryNegotiable': _salaryNegotiable,
+      'salaryMin': _salaryNegotiable ? null : minimum,
+      'salaryMax': _salaryNegotiable ? null : maximum,
+      if (count != null) 'hiringCount': count,
+      if (_workplaceOptions.containsKey(_workplaceType))
+        'workplaceType': _workplaceType,
+      if (_employmentOptions.containsKey(_employmentType))
+        'employmentType': _employmentType,
+      if (_experienceOptions.containsKey(_experienceLevel))
+        'experienceLevel': _experienceLevel,
+    };
+    final cover = _removeCover ? null : _newCover ?? _storedCover;
+    FocusScope.of(context).unfocus();
+    await PosterGeneratorScreen.open(
+      context,
+      token: widget.accessToken,
+      jobDraft: draft,
+      coverBytes: cover,
+    );
+  }
+
+  Widget _posterSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Thiết kế ảnh tuyển dụng (không bắt buộc)',
+            style: TextStyle(
+              color: AppColors.navy,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Nhập thông tin tuyển dụng bên dưới trước khi tạo poster. '
+            'Bạn có thể sử dụng ảnh quảng bá, tùy chỉnh thiết kế và tải ảnh xuống. '
+            'Poster không thay thế ảnh quảng bá gốc.',
+            style: TextStyle(color: AppColors.muted, height: 1.5),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: (_saving || _loadingCover || _pickingCover)
+                  ? null
+                  : _openPosterGenerator,
+              child: const Text('Tạo ảnh tuyển dụng bằng AI'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _save({required bool publish}) async {
-    if (_saving || _loadingCategories || _loadingCover || _pickingCover ||
-        !_formKey.currentState!.validate()) return;
+    if (_saving ||
+        _loadingCategories ||
+        _loadingCover ||
+        _pickingCover ||
+        !_formKey.currentState!.validate()) {
+      return;
+    }
 
     if (_createdWithoutId) {
-      setState(() => _error =
-          'Bản nháp đã được tạo nhưng Backend không trả mã tin. '
-          'Hãy quay về danh sách để xuất bản, không tạo lại tránh trùng.');
+      setState(
+        () => _error =
+            'Bản nháp đã được tạo nhưng Backend không trả mã tin. '
+            'Hãy quay về danh sách để xuất bản, không tạo lại tránh trùng.',
+      );
       return;
     }
     if (_categoryId == null) {
@@ -469,7 +643,9 @@ class _RecruiterJobEditorScreenState
     }
     final minimum = int.tryParse(_salaryMin.text.trim());
     final maximum = int.tryParse(_salaryMax.text.trim());
-    if (!_salaryNegotiable && minimum != null && maximum != null &&
+    if (!_salaryNegotiable &&
+        minimum != null &&
+        maximum != null &&
         minimum > maximum) {
       setState(() => _error = 'Lương tối thiểu không được lớn hơn tối đa.');
       return;
@@ -492,7 +668,10 @@ class _RecruiterJobEditorScreenState
       'applicationDeadline': deadline.toUtc().toIso8601String(),
     };
 
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       // Lưu theo API hiện tại: POST tạo nháp hoặc PATCH cập nhật.
       String? id = widget.job?.id ?? _createdDraftId;
@@ -506,8 +685,10 @@ class _RecruiterJobEditorScreenState
             if (mounted) Navigator.of(context).pop(true);
             return;
           }
-          throw const ApiException('Bản nháp đã được tạo nhưng Backend '
-              'không trả ID. Quay về danh sách để xuất bản, tránh tạo trùng.');
+          throw const ApiException(
+            'Bản nháp đã được tạo nhưng Backend '
+            'không trả ID. Quay về danh sách để xuất bản, tránh tạo trùng.',
+          );
         }
       } else {
         await _api.saveJob(data: data, jobId: id);
@@ -518,7 +699,9 @@ class _RecruiterJobEditorScreenState
         try {
           await _saveCover(id);
         } catch (error) {
-          throw ApiException('Nội dung tin đã lưu, nhưng chưa lưu được ảnh: $error. Hãy thử lưu lại hoặc bỏ thay đổi ảnh.');
+          throw ApiException(
+            'Nội dung tin đã lưu, nhưng chưa lưu được ảnh: $error. Hãy thử lưu lại hoặc bỏ thay đổi ảnh.',
+          );
         }
       }
 
@@ -529,11 +712,14 @@ class _RecruiterJobEditorScreenState
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error =
-          _createdDraftId != null && publish
+      if (mounted) {
+        setState(
+          () => _error = _createdDraftId != null && publish
               ? '${error.message}\nTin đã được lưu. Bạn có thể thử Đăng ngay '
-                  'lại hoặc trở về danh sách; sẽ không tạo nháp trùng.'
-              : error.message);
+                    'lại hoặc trở về danh sách; sẽ không tạo nháp trùng.'
+              : error.message,
+        );
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -548,32 +734,25 @@ class _RecruiterJobEditorScreenState
       appBar: AppBar(
         backgroundColor: Colors.white,
         title: Text(
-          _editing
-              ? 'Chỉnh sửa tin tuyển dụng'
-              : 'Tạo tin tuyển dụng',
+          _editing ? 'Chỉnh sửa tin tuyển dụng' : 'Tạo tin tuyển dụng',
         ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 780,
-            ),
+            constraints: const BoxConstraints(maxWidth: 780),
             child: Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: AppColors.border,
-                ),
+                border: Border.all(color: AppColors.border),
               ),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       'Thông tin tin tuyển dụng',
@@ -591,19 +770,18 @@ class _RecruiterJobEditorScreenState
                       'hiểu rõ vị trí đang tuyển. '
                       'Bạn có thể lưu nháp hoặc đăng ngay khi thông tin hợp lệ. '
                       'Bản nháp hiện yêu cầu điền đủ các mục bắt buộc.',
-                      style: TextStyle(
-                        color: AppColors.muted,
-                        height: 1.6,
-                      ),
+                      style: TextStyle(color: AppColors.muted, height: 1.6),
                     ),
-
-                    _heading('Ảnh quảng bá tin tuyển dụng', Icons.image_outlined),
-                    _coverSection(),
 
                     _heading(
-                      'Thông tin cơ bản',
-                      Icons.work_outline_rounded,
+                      'Ảnh quảng bá tin tuyển dụng',
+                      Icons.image_outlined,
                     ),
+                    _coverSection(),
+                    const SizedBox(height: 14),
+                    _posterSection(),
+
+                    _heading('Thông tin cơ bản', Icons.work_outline_rounded),
 
                     _field(
                       'Chức danh tuyển dụng',
@@ -615,9 +793,7 @@ class _RecruiterJobEditorScreenState
                     if (_loadingCategories)
                       const Padding(
                         padding: EdgeInsets.all(18),
-                        child: Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        child: Center(child: CircularProgressIndicator()),
                       )
                     else
                       DropdownButtonFormField<String>(
@@ -628,9 +804,7 @@ class _RecruiterJobEditorScreenState
                           labelText: 'Danh mục ngành nghề',
                         ),
                         items: _categories.map((category) {
-                          final id = _text(
-                            category['id'] ?? category['_id'],
-                          );
+                          final id = _text(category['id'] ?? category['_id']);
                           return DropdownMenuItem(
                             value: id,
                             child: Text(
@@ -643,9 +817,7 @@ class _RecruiterJobEditorScreenState
                           setState(() => _categoryId = value);
                         },
                         validator: (value) =>
-                            value == null
-                                ? 'Vui lòng chọn ngành nghề.'
-                                : null,
+                            value == null ? 'Vui lòng chọn ngành nghề.' : null,
                       ),
 
                     const SizedBox(height: 16),
@@ -684,10 +856,7 @@ class _RecruiterJobEditorScreenState
                       },
                     ),
 
-                    _heading(
-                      'Nội dung tuyển dụng',
-                      Icons.description_outlined,
-                    ),
+                    _heading('Nội dung tuyển dụng', Icons.description_outlined),
 
                     _field(
                       'Mô tả công việc',
@@ -703,11 +872,7 @@ class _RecruiterJobEditorScreenState
                       validator: (v) => _minLength(v, 10),
                     ),
 
-                    _field(
-                      'Quyền lợi',
-                      _benefits,
-                      lines: 4,
-                    ),
+                    _field('Quyền lợi', _benefits, lines: 4),
 
                     _heading(
                       'Lương và số lượng tuyển',
@@ -715,9 +880,7 @@ class _RecruiterJobEditorScreenState
                     ),
 
                     SwitchListTile.adaptive(
-                      title: const Text(
-                        'Mức lương thỏa thuận',
-                      ),
+                      title: const Text('Mức lương thỏa thuận'),
                       subtitle: const Text(
                         'Không hiển thị khoảng lương cố định.',
                       ),
@@ -734,16 +897,14 @@ class _RecruiterJobEditorScreenState
                       _field(
                         'Mức lương tối thiểu',
                         _salaryMin,
-                        keyboardType:
-                            TextInputType.number,
+                        keyboardType: TextInputType.number,
                         hint: 'Ví dụ: 12000000',
                         validator: _money,
                       ),
                       _field(
                         'Mức lương tối đa',
                         _salaryMax,
-                        keyboardType:
-                            TextInputType.number,
+                        keyboardType: TextInputType.number,
                         validator: _money,
                       ),
                     ],
@@ -755,19 +916,12 @@ class _RecruiterJobEditorScreenState
                       validator: _positiveInt,
                     ),
 
-                    _heading(
-                      'Thời hạn tuyển dụng',
-                      Icons.event_outlined,
-                    ),
+                    _heading('Thời hạn tuyển dụng', Icons.event_outlined),
 
                     OutlinedButton.icon(
                       onPressed: _chooseDeadline,
-                      icon: const Icon(
-                        Icons.calendar_month_outlined,
-                      ),
-                      label: Text(
-                        'Hạn ứng tuyển: $_deadlineText',
-                      ),
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text('Hạn ứng tuyển: $_deadlineText'),
                     ),
 
                     if (_error != null) ...[
@@ -781,9 +935,7 @@ class _RecruiterJobEditorScreenState
                         ),
                         child: Text(
                           _error!,
-                          style: const TextStyle(
-                            color: Color(0xFFB65261),
-                          ),
+                          style: const TextStyle(color: Color(0xFFB65261)),
                         ),
                       ),
                     ],
@@ -792,42 +944,68 @@ class _RecruiterJobEditorScreenState
 
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final editingPublished = widget.job?.status == 'published';
+                        final editingPublished =
+                            widget.job?.status == 'published';
                         final editingClosed = widget.job?.status == 'closed';
                         final saveLabel = _editing && editingPublished
                             ? 'Lưu thay đổi'
                             : _editing && editingClosed
-                                ? 'Lưu thay đổi'
-                                : 'Lưu nháp';
+                            ? 'Lưu thay đổi'
+                            : 'Lưu nháp';
                         final publishLabel = editingClosed
                             ? 'Đăng lại'
-                            : _editing ? 'Xuất bản' : 'Đăng ngay';
+                            : _editing
+                            ? 'Xuất bản'
+                            : 'Đăng ngay';
                         final saveButton = OutlinedButton.icon(
-                          onPressed: (_saving || _loadingCover || _pickingCover) ? null : () => _save(publish: false),
+                          onPressed: (_saving || _loadingCover || _pickingCover)
+                              ? null
+                              : () => _save(publish: false),
                           icon: const Icon(Icons.save_outlined),
                           label: Text(_saving ? 'Đang xử lý...' : saveLabel),
                         );
                         final publishButton = FilledButton.icon(
-                          onPressed: (_saving || _loadingCover || _pickingCover) ? null : () => _save(publish: true),
+                          onPressed: (_saving || _loadingCover || _pickingCover)
+                              ? null
+                              : () => _save(publish: true),
                           icon: const Icon(Icons.publish_rounded),
                           label: Text(_saving ? 'Đang xử lý...' : publishLabel),
                         );
                         if (editingPublished) {
-                          return SizedBox(width: double.infinity, height: 50,
-                              child: saveButton);
+                          return SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: saveButton,
+                          );
                         }
                         if (constraints.maxWidth < 460) {
-                          return Column(children: [
-                            SizedBox(width: double.infinity, height: 50, child: saveButton),
-                            const SizedBox(height: 10),
-                            SizedBox(width: double.infinity, height: 50, child: publishButton),
-                          ]);
+                          return Column(
+                            children: [
+                              SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: saveButton,
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: publishButton,
+                              ),
+                            ],
+                          );
                         }
-                        return Row(children: [
-                          Expanded(child: SizedBox(height: 50, child: saveButton)),
-                          const SizedBox(width: 12),
-                          Expanded(child: SizedBox(height: 50, child: publishButton)),
-                        ]);
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(height: 50, child: saveButton),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: SizedBox(height: 50, child: publishButton),
+                            ),
+                          ],
+                        );
                       },
                     ),
                   ],

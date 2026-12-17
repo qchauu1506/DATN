@@ -43,6 +43,8 @@ import adminModerationConsoleRoutes from "./routes/adminModerationConsole.routes
 import recruiterViolationReportRoutes from "./routes/recruiterViolationReport.routes";
 import adminCategoryConsoleRoutes from "./routes/adminCategoryConsole.routes";
 
+import aiRoutes from "./routes/ai.routes";
+
 // BỔ SUNG MỚI: API hồ sơ và hình ảnh công ty
 import companyMediaRoutes from "./routes/companyMedia.routes";
 import adminDashboardChartsRoutes from "./routes/adminDashboardCharts.routes";
@@ -200,6 +202,8 @@ app.use(
 );
 // Việc làm đã lưu của ứng viên
 app.use("/api/saved-jobs", savedJobRoutes);
+
+app.use("/api/ai", aiRoutes);
 
 // Xử lý API không tồn tại
 app.use("/api", apiNotFound);

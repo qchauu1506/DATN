@@ -24,6 +24,7 @@ import 'interviews/recruiter_interviews_panel.dart';
 import 'reports/recruiter_reports_screen.dart';
 import '../../candidate/screens/jobs/job_detail_screen.dart';
 import '../widgets/recruiter_page_banner.dart';
+import '../../shared/ai/chatbot_widget.dart';
 
 class RecruiterHomeScreen extends StatefulWidget {
   final AuthSession session;
@@ -58,29 +59,41 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   BuildContext get _routeContext => _contentNavigator.currentState!.context;
 
   static const _tabs = [
-          RoleTab(
-            label: 'Tổng quan',
-            icon: Icons.space_dashboard_outlined,
-            selectedIcon: Icons.space_dashboard_rounded,
-          ),
-          RoleTab(
-            label: 'Tin đăng',
-            icon: Icons.work_outline_rounded,
-            selectedIcon: Icons.work_rounded,
-          ),
-          RoleTab(
-            label: 'Ứng viên',
-            icon: Icons.people_outline_rounded,
-            selectedIcon: Icons.people_rounded,
-          ),
-          RoleTab(
-            label: 'Phỏng vấn',
-            icon: Icons.event_outlined,
-            selectedIcon: Icons.event_rounded,
-          ),
-          RoleTab(label: 'Khám phá', icon: Icons.explore_outlined, selectedIcon: Icons.explore_rounded),
-          RoleTab(label: 'Báo cáo', icon: Icons.flag_outlined, selectedIcon: Icons.flag_rounded),
-    RoleTab(label: 'Về Salio', icon: Icons.info_outline_rounded, selectedIcon: Icons.info_rounded),
+    RoleTab(
+      label: 'Tổng quan',
+      icon: Icons.space_dashboard_outlined,
+      selectedIcon: Icons.space_dashboard_rounded,
+    ),
+    RoleTab(
+      label: 'Tin đăng',
+      icon: Icons.work_outline_rounded,
+      selectedIcon: Icons.work_rounded,
+    ),
+    RoleTab(
+      label: 'Ứng viên',
+      icon: Icons.people_outline_rounded,
+      selectedIcon: Icons.people_rounded,
+    ),
+    RoleTab(
+      label: 'Phỏng vấn',
+      icon: Icons.event_outlined,
+      selectedIcon: Icons.event_rounded,
+    ),
+    RoleTab(
+      label: 'Khám phá',
+      icon: Icons.explore_outlined,
+      selectedIcon: Icons.explore_rounded,
+    ),
+    RoleTab(
+      label: 'Báo cáo',
+      icon: Icons.flag_outlined,
+      selectedIcon: Icons.flag_rounded,
+    ),
+    RoleTab(
+      label: 'Về Salio',
+      icon: Icons.info_outline_rounded,
+      selectedIcon: Icons.info_rounded,
+    ),
   ];
   String _statusFilter = 'all';
   bool _jobsTableView = false;
@@ -96,7 +109,10 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
       useSafeArea: true,
       backgroundColor: Colors.white,
       showDragHandle: true,
-      builder: (context) => RecruiterJobDetailSheet(job: job, accessToken: widget.session.accessToken),
+      builder: (context) => RecruiterJobDetailSheet(
+        job: job,
+        accessToken: widget.session.accessToken,
+      ),
     );
   }
 
@@ -219,7 +235,8 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     switch (action) {
       case 'publish':
         title = job.status == 'closed'
-            ? 'Đăng lại tin tuyển dụng' : 'Xuất bản tin tuyển dụng';
+            ? 'Đăng lại tin tuyển dụng'
+            : 'Xuất bản tin tuyển dụng';
         message =
             'Tin "${job.title}" sẽ được công khai '
             'cho ứng viên tìm kiếm và ứng tuyển.';
@@ -438,7 +455,10 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     );
   }
 
-  String _money(int value) => value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+  String _money(int value) => value.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => '.',
+  );
 
   String _jobSalary(RecruiterJob job) {
     if (job.salaryNegotiable) return 'Thỏa thuận';
@@ -538,101 +558,274 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     final color = _statusColor(job.status);
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border), boxShadow: [BoxShadow(color: AppColors.navy.withValues(alpha: .045), blurRadius: 14, offset: const Offset(0, 5))]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        RecruiterJobCover(jobId: job.id, accessToken: widget.session.accessToken, revision: job),
-        Row(children: [
-          _companyAvatar(), const Spacer(),
-          Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)), child: Text(job.statusLabel, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)))),
-        ]),
-        const SizedBox(height: 15),
-        Text(job.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.navy, fontSize: 19, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 7),
-        Row(children: [const Icon(Icons.location_on_outlined, size: 17, color: AppColors.muted), const SizedBox(width: 5), Expanded(child: Text(job.location.isEmpty ? 'Chưa cập nhật địa điểm' : job.location, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 13)))]),
-        const SizedBox(height: 14),
-        Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFEAF7F3), borderRadius: BorderRadius.circular(12)), child: Text(_jobSalary(job), style: const TextStyle(color: AppColors.green, fontSize: 17, fontWeight: FontWeight.w800))),
-        const SizedBox(height: 12),
-        Wrap(spacing: 14, runSpacing: 8, children: [
-          _meta(Icons.people_outline_rounded, 'Tuyển ${job.hiringCount}'),
-          _meta(Icons.event_outlined, 'Hạn ${job.deadlineText}'),
-          if (job.isExpired) _meta(Icons.warning_amber_rounded, 'Hết hạn', color: const Color(0xFFC27438)),
-        ]),
-        const Divider(height: 26, color: AppColors.border),
-        _jobActionButtons(job),
-        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _showJobDetail(job), icon: const Icon(Icons.arrow_forward_rounded, size: 17), label: const Text('Xem chi tiết tin'))),
-      ]),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: .045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RecruiterJobCover(
+            jobId: job.id,
+            accessToken: widget.session.accessToken,
+            revision: job,
+          ),
+          Row(
+            children: [
+              _companyAvatar(),
+              const Spacer(),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    job.statusLabel,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Text(
+            job.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.navy,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 17,
+                color: AppColors.muted,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  job.location.isEmpty
+                      ? 'Chưa cập nhật địa điểm'
+                      : job.location,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF7F3),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              _jobSalary(job),
+              style: const TextStyle(
+                color: AppColors.green,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 8,
+            children: [
+              _meta(Icons.people_outline_rounded, 'Tuyển ${job.hiringCount}'),
+              _meta(Icons.event_outlined, 'Hạn ${job.deadlineText}'),
+              if (job.isExpired)
+                _meta(
+                  Icons.warning_amber_rounded,
+                  'Hết hạn',
+                  color: const Color(0xFFC27438),
+                ),
+            ],
+          ),
+          const Divider(height: 26, color: AppColors.border),
+          _jobActionButtons(job),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _showJobDetail(job),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+              label: const Text('Xem chi tiết tin'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _jobCards(Iterable<RecruiterJob> jobs) => LayoutBuilder(builder: (context, box) {
-    final columns = box.maxWidth >= 750 ? 2 : 1;
-    final width = (box.maxWidth - (columns - 1) * 14) / columns;
-    return Wrap(spacing: 14, runSpacing: 14, children: [for (final job in jobs) SizedBox(key: ValueKey(job.id), width: width, child: _jobCard(job))]);
-  });
+  Widget _jobCards(Iterable<RecruiterJob> jobs) => LayoutBuilder(
+    builder: (context, box) {
+      final columns = box.maxWidth >= 750 ? 2 : 1;
+      final width = (box.maxWidth - (columns - 1) * 14) / columns;
+      return Wrap(
+        spacing: 14,
+        runSpacing: 14,
+        children: [
+          for (final job in jobs)
+            SizedBox(key: ValueKey(job.id), width: width, child: _jobCard(job)),
+        ],
+      );
+    },
+  );
 
   Widget _jobTable(List<RecruiterJob> jobs) {
-    return RecruiterWideTable(child: DataTable(
-            showCheckboxColumn: false,
-            columnSpacing: 23, horizontalMargin: 18,
-            headingRowColor: WidgetStateProperty.all(const Color(0xFFF0F6FF)),
-            dataRowMinHeight: 68, dataRowMaxHeight: 90,
-            columns: const [
-              DataColumn(label: Text('Tên tin tuyển dụng')),
-              DataColumn(label: Text('Trạng thái')),
-              DataColumn(label: Text('Địa điểm')),
-              DataColumn(label: Text('Hạn ứng tuyển')),
-              DataColumn(label: Text('Số lượng')),
-              DataColumn(label: Text('Thao tác')),
-            ],
-            rows: jobs.map((job) => DataRow(
-              key: ValueKey('job-${job.id}'),
-              onSelectChanged: (_) => _showJobDetail(job),
-              cells: [
-                DataCell(SizedBox(width: 230,
-                  child: Text(job.title, maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.navy,
-                          fontWeight: FontWeight.w700)))),
-                DataCell(Text(job.statusLabel,
-                    style: TextStyle(color: _statusColor(job.status),
-                        fontWeight: FontWeight.w700))),
-                DataCell(SizedBox(width: 150,
-                    child: Text(job.location, overflow: TextOverflow.ellipsis))),
-                DataCell(Text(job.deadlineText)),
-                DataCell(Text('${job.hiringCount}')),
-                DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
-                  TextButton(onPressed: () => _showJobDetail(job),
-                      child: const Text('Xem')),
-                  TextButton(onPressed: _busyJobId != null ? null
-                      : () => _openJobEditor(job), child: const Text('Sửa')),
-                  if (job.status == 'draft' || job.status == 'closed')
-                    TextButton(onPressed: _busyJobId != null || job.isExpired
-                      ? null : () => _confirmAction(job, 'publish'),
-                      child: Text(job.status == 'closed' ? 'Đăng lại' : 'Xuất bản')),
-                  if (job.status == 'published')
-                    TextButton(onPressed: _busyJobId != null ? null
-                      : () => _confirmAction(job, 'close'), child: const Text('Đóng')),
-                  if (job.status == 'draft')
-                    IconButton(tooltip: 'Xóa nháp',
-                        onPressed: _busyJobId != null ? null
-                            : () => _confirmAction(job, 'delete'),
-                        icon: const Icon(Icons.delete_outline, size: 19)),
-                ])),
-              ],
-            )).toList(),
-    ));
+    return RecruiterWideTable(
+      child: DataTable(
+        showCheckboxColumn: false,
+        columnSpacing: 23,
+        horizontalMargin: 18,
+        headingRowColor: WidgetStateProperty.all(const Color(0xFFF0F6FF)),
+        dataRowMinHeight: 68,
+        dataRowMaxHeight: 90,
+        columns: const [
+          DataColumn(label: Text('Tên tin tuyển dụng')),
+          DataColumn(label: Text('Trạng thái')),
+          DataColumn(label: Text('Địa điểm')),
+          DataColumn(label: Text('Hạn ứng tuyển')),
+          DataColumn(label: Text('Số lượng')),
+          DataColumn(label: Text('Thao tác')),
+        ],
+        rows: jobs
+            .map(
+              (job) => DataRow(
+                key: ValueKey('job-${job.id}'),
+                onSelectChanged: (_) => _showJobDetail(job),
+                cells: [
+                  DataCell(
+                    SizedBox(
+                      width: 230,
+                      child: Text(
+                        job.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.navy,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  DataCell(
+                    Text(
+                      job.statusLabel,
+                      style: TextStyle(
+                        color: _statusColor(job.status),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  DataCell(
+                    SizedBox(
+                      width: 150,
+                      child: Text(
+                        job.location,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  DataCell(Text(job.deadlineText)),
+                  DataCell(Text('${job.hiringCount}')),
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () => _showJobDetail(job),
+                          child: const Text('Xem'),
+                        ),
+                        TextButton(
+                          onPressed: _busyJobId != null
+                              ? null
+                              : () => _openJobEditor(job),
+                          child: const Text('Sửa'),
+                        ),
+                        if (job.status == 'draft' || job.status == 'closed')
+                          TextButton(
+                            onPressed: _busyJobId != null || job.isExpired
+                                ? null
+                                : () => _confirmAction(job, 'publish'),
+                            child: Text(
+                              job.status == 'closed' ? 'Đăng lại' : 'Xuất bản',
+                            ),
+                          ),
+                        if (job.status == 'published')
+                          TextButton(
+                            onPressed: _busyJobId != null
+                                ? null
+                                : () => _confirmAction(job, 'close'),
+                            child: const Text('Đóng'),
+                          ),
+                        if (job.status == 'draft')
+                          IconButton(
+                            tooltip: 'Xóa nháp',
+                            onPressed: _busyJobId != null
+                                ? null
+                                : () => _confirmAction(job, 'delete'),
+                            icon: const Icon(Icons.delete_outline, size: 19),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+            .toList(),
+      ),
+    );
   }
 
-  Widget _viewSelector({required bool table, required ValueChanged<bool> onChanged}) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      ChoiceChip(label: const Text('Thẻ'),
-        avatar: const Icon(Icons.view_agenda_outlined, size: 17),
-        selected: !table, onSelected: (_) => onChanged(false)),
-      const SizedBox(width: 8),
-      ChoiceChip(label: const Text('Bảng'),
-        avatar: const Icon(Icons.table_rows_outlined, size: 17),
-        selected: table, onSelected: (_) => onChanged(true)),
-    ]);
+  Widget _viewSelector({
+    required bool table,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ChoiceChip(
+          label: const Text('Thẻ'),
+          avatar: const Icon(Icons.view_agenda_outlined, size: 17),
+          selected: !table,
+          onSelected: (_) => onChanged(false),
+        ),
+        const SizedBox(width: 8),
+        ChoiceChip(
+          label: const Text('Bảng'),
+          avatar: const Icon(Icons.table_rows_outlined, size: 17),
+          selected: table,
+          onSelected: (_) => onChanged(true),
+        ),
+      ],
+    );
   }
 
   Widget _meta(IconData icon, String label, {Color color = AppColors.muted}) {
@@ -699,7 +892,9 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   }
 
   Widget _overviewBanner() {
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
     return RecruiterPageBanner(
       eyebrow: 'SALIO · TUYỂN DỤNG',
       title: 'Kết nối đúng người,\nxây dựng đội ngũ mạnh.',
@@ -754,7 +949,10 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('Tổng quan tuyển dụng', 'Theo dõi các tin đăng và hoạt động tuyển dụng của bạn trên Salio.'),
+        _heading(
+          'Tổng quan tuyển dụng',
+          'Theo dõi các tin đăng và hoạt động tuyển dụng của bạn trên Salio.',
+        ),
         const SizedBox(height: 18),
 
         _stats(),
@@ -811,13 +1009,27 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   Widget _jobsPage() {
     return RecruiterPageLayout(
       banner: RecruiterPageBanner(
-          title: 'Quản lý tin tuyển dụng',
-          subtitle: 'Theo dõi, cập nhật và xuất bản các cơ hội nghề nghiệp của công ty.',
-          imagePath: SalioAssets.recruiterJobs,
-          actions: [FilledButton.icon(onPressed: () => _openJobEditor(), icon: const Icon(Icons.add_rounded), label: const Text('Đăng tin tuyển dụng'), style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.blueDark))],
+        title: 'Quản lý tin tuyển dụng',
+        subtitle:
+            'Theo dõi, cập nhật và xuất bản các cơ hội nghề nghiệp của công ty.',
+        imagePath: SalioAssets.recruiterJobs,
+        actions: [
+          FilledButton.icon(
+            onPressed: () => _openJobEditor(),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Đăng tin tuyển dụng'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.blueDark,
+            ),
+          ),
+        ],
       ),
       children: [
-        if (!_loading && _error == null) ...[_stats(), const SizedBox(height: 20)],
+        if (!_loading && _error == null) ...[
+          _stats(),
+          const SizedBox(height: 20),
+        ],
         TextField(
           controller: _searchController,
           onChanged: (_) => setState(() {}),
@@ -851,9 +1063,13 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
         ),
 
         const SizedBox(height: 12),
-        Align(alignment: Alignment.centerRight,
-          child: _viewSelector(table: _jobsTableView,
-              onChanged: (v) => setState(() => _jobsTableView = v))),
+        Align(
+          alignment: Alignment.centerRight,
+          child: _viewSelector(
+            table: _jobsTableView,
+            onChanged: (v) => setState(() => _jobsTableView = v),
+          ),
+        ),
 
         const SizedBox(height: 20),
 
@@ -881,17 +1097,18 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
     );
   }
 
-  
   // Đọc logo doanh nghiệp, không dùng avatar tài khoản cá nhân.
   Future<String> _fetchCompanyLogo() async {
     try {
-      final response = await http.get(
-        ApiConfig.uri('/api/company-media/me'),
-        headers: {
-          'Authorization': 'Bearer ${widget.session.accessToken}',
-          'Accept': 'application/json',
-        },
-      ).timeout(const Duration(seconds: 20));
+      final response = await http
+          .get(
+            ApiConfig.uri('/api/company-media/me'),
+            headers: {
+              'Authorization': 'Bearer ${widget.session.accessToken}',
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return '';
       final json = jsonDecode(utf8.decode(response.bodyBytes));
       if (json is! Map || json['success'] == false || json['data'] is! Map) {
@@ -900,8 +1117,14 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
       final data = json['data'] as Map;
       final id = data['companyId']?.toString() ?? '';
       if (data['hasLogo'] == true && id.isNotEmpty) {
-        return ApiConfig.uri('/api/company-media/${Uri.encodeComponent(id)}/logo')
-            .replace(queryParameters: {'v': '${DateTime.now().millisecondsSinceEpoch}'})
+        return ApiConfig.uri(
+              '/api/company-media/${Uri.encodeComponent(id)}/logo',
+            )
+            .replace(
+              queryParameters: {
+                'v': '${DateTime.now().millisecondsSinceEpoch}',
+              },
+            )
             .toString();
       }
       return data['logoUrl']?.toString() ?? '';
@@ -918,17 +1141,24 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
   Widget _companyAvatar() {
     return FutureBuilder<String>(
       future: _companyLogoFuture,
-      builder: (context, snapshot) => CompanyLogo(
-        url: snapshot.data ?? '', size: 40, radius: 20,
-      ),
+      builder: (context, snapshot) =>
+          CompanyLogo(url: snapshot.data ?? '', size: 40, radius: 20),
     );
   }
 
   Future<void> _openCompany() async {
     await _contentNavigator.currentState!.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            RecruiterCompanyScreen(accessToken: widget.session.accessToken, onOpenJob: (id) => JobDetailScreen.open(_routeContext, jobId: id, session: widget.session, canApply: false, onOpenCv: () {})),
+        builder: (_) => RecruiterCompanyScreen(
+          accessToken: widget.session.accessToken,
+          onOpenJob: (id) => JobDetailScreen.open(
+            _routeContext,
+            jobId: id,
+            session: widget.session,
+            canApply: false,
+            onOpenCv: () {},
+          ),
+        ),
       ),
     );
     // Sau khi đổi logo trong hồ sơ, cập nhật ngay navbar.
@@ -980,11 +1210,10 @@ class _RecruiterHomeScreenState extends State<RecruiterHomeScreen> {
           jobs: _jobs,
         );
 
-      
-case 3:
-  return RecruiterInterviewsPanel(
-    accessToken: widget.session.accessToken,
-  );
+      case 3:
+        return RecruiterInterviewsPanel(
+          accessToken: widget.session.accessToken,
+        );
 
       default:
         return _overviewPage();
@@ -992,8 +1221,12 @@ case 3:
   }
 
   Widget _rootPage(bool wide) {
-    if (_tabIndex == 4) return RecruiterDiscoveryScreen(session: widget.session);
-    if (_tabIndex == 5) return RecruiterReportsScreen(accessToken: widget.session.accessToken);
+    if (_tabIndex == 4) {
+      return RecruiterDiscoveryScreen(session: widget.session);
+    }
+    if (_tabIndex == 5) {
+      return RecruiterReportsScreen(accessToken: widget.session.accessToken);
+    }
     if (_tabIndex == 6) {
       return SalioAboutScreen(
         role: SalioAboutRole.recruiter,
@@ -1001,42 +1234,78 @@ case 3:
         onSecondary: () => _selectTab(2),
       );
     }
-    return RefreshIndicator(onRefresh: _loadJobs, child: SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(top: wide ? 0 : 23, bottom: 30),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_tabIndex == 0) Padding(padding: EdgeInsets.symmetric(horizontal: wide ? 0 : 18), child: _overviewBanner()),
-        // Các tab quản lý tự giới hạn phần nội dung, không giới hạn banner.
-        if (wide && _tabIndex != 0)
-          _currentPage()
-        else
-          Padding(padding: EdgeInsets.fromLTRB(18, _tabIndex == 0 ? 23 : 0, 18, 0), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: SizedBox(width: double.infinity, child: _currentPage())))),
-      ]),
-    ));
+    return RefreshIndicator(
+      onRefresh: _loadJobs,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(top: wide ? 0 : 23, bottom: 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_tabIndex == 0)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: wide ? 0 : 18),
+                child: _overviewBanner(),
+              ),
+            // Các tab quản lý tự giới hạn phần nội dung, không giới hạn banner.
+            if (wide && _tabIndex != 0)
+              _currentPage()
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  _tabIndex == 0 ? 23 : 0,
+                  18,
+                  0,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: _currentPage(),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<Widget> _headerActions({required bool desktop}) => [
-          IconButton(
-            tooltip: 'Hồ sơ công ty',
-            onPressed: _openCompany,
-            icon: const Icon(Icons.apartment_rounded, color: AppColors.blue),
-          ),
+    IconButton(
+      tooltip: 'Hồ sơ công ty',
+      onPressed: _openCompany,
+      icon: const Icon(Icons.apartment_rounded, color: AppColors.blue),
+    ),
 
-          IconButton(
-            tooltip: 'Làm mới dữ liệu',
-            onPressed: _loading ? null : () {
+    IconButton(
+      tooltip: 'Làm mới dữ liệu',
+      onPressed: _loading
+          ? null
+          : () {
               _refreshCompanyLogo();
               _loadJobs();
             },
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          if (!desktop) PopupMenuButton<String>(
-            tooltip: 'Tài khoản nhà tuyển dụng',
-            onSelected: (value) { if (value == 'logout') widget.onLogout(); },
-            itemBuilder: (_) => const [PopupMenuItem<String>(value: 'logout', child: Text('Đăng xuất'))],
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _companyAvatar()),
-          ),
-          const SizedBox(width: 7),
+      icon: const Icon(Icons.refresh_rounded),
+    ),
+    if (!desktop)
+      PopupMenuButton<String>(
+        tooltip: 'Tài khoản nhà tuyển dụng',
+        onSelected: (value) {
+          if (value == 'logout') widget.onLogout();
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem<String>(value: 'logout', child: Text('Đăng xuất')),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: _companyAvatar(),
+        ),
+      ),
+    const SizedBox(width: 7),
   ];
 
   @override
@@ -1044,62 +1313,74 @@ case 3:
     final wideNav = RoleTopNav.useTopNav(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: wideNav ? RoleTopNav(
-        index: _tabIndex,
-        color: AppColors.blue,
-        tabs: _tabs,
-        onSelected: _selectTab,
-        roleLabel: 'Nhà tuyển dụng',
-        accountName: widget.session.fullName,
-        onLogout: widget.onLogout,
-        avatar: _companyAvatar(),
-        actions: _headerActions(desktop: true),
-      ) : AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Row(
-          children: [
-            Container(
-              height: 36,
-              width: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              clipBehavior: Clip.antiAlias,
-                child: Image.asset(SalioAssets.logo, width: 36, height: 36, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.business_center_outlined, color: AppColors.blue, size: 21)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: wideNav
+          ? RoleTopNav(
+              index: _tabIndex,
+              color: AppColors.blue,
+              tabs: _tabs,
+              onSelected: _selectTab,
+              roleLabel: 'Nhà tuyển dụng',
+              accountName: widget.session.fullName,
+              onLogout: widget.onLogout,
+              avatar: _companyAvatar(),
+              actions: _headerActions(desktop: true),
+            )
+          : AppBar(
+              backgroundColor: Colors.white,
+              elevation: 0,
+              title: Row(
                 children: [
-                  const Text(
-                    'Salio',
-                    style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
+                  Container(
+                    height: 36,
+                    width: 36,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF2FF),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      SalioAssets.logo,
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.business_center_outlined,
+                        color: AppColors.blue,
+                        size: 21,
+                      ),
                     ),
                   ),
-                  Text(
-                    widget.session.fullName.isEmpty
-                        ? 'Nhà tuyển dụng'
-                        : widget.session.fullName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 11,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Salio',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          widget.session.fullName.isEmpty
+                              ? 'Nhà tuyển dụng'
+                              : widget.session.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
+              actions: _headerActions(desktop: false),
             ),
-          ],
-        ),
-        actions: _headerActions(desktop: false),
-      ),
 
       body: SafeArea(
         child: NavigatorPopHandler<Object?>(
@@ -1110,20 +1391,42 @@ case 3:
           child: Navigator(
             key: _contentNavigator,
             onDidRemovePage: (_) {},
-            pages: [MaterialPage<Object?>(
-              key: const ValueKey('recruiter-root'),
-              child: KeyedSubtree(key: ValueKey(_tabIndex), child: _rootPage(wideNav)),
-            )],
+            pages: [
+              MaterialPage<Object?>(
+                key: const ValueKey('recruiter-root'),
+                child: KeyedSubtree(
+                  key: ValueKey(_tabIndex),
+                  child: _rootPage(wideNav),
+                ),
+              ),
+            ],
           ),
         ),
       ),
 
-      bottomNavigationBar: wideNav ? null : SalioAboutBottomNav(
-        index: _tabIndex,
-        color: AppColors.blue,
-        onSelected: _selectTab,
-        tabs: _tabs,
+      bottomNavigationBar: wideNav
+          ? null
+          : SalioAboutBottomNav(
+              index: _tabIndex,
+              color: AppColors.blue,
+              onSelected: _selectTab,
+              tabs: _tabs,
+            ),
+      floatingActionButton: ChatbotWidget(
+        token: widget.session.accessToken,
+        role: 'recruiter',
+        onOpenJob: (jobId) {
+          return JobDetailScreen.open(
+            context,
+            jobId: jobId,
+            session: widget.session,
+            canApply: false,
+            onOpenCv: () {},
+          );
+        },
       ),
+
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }
