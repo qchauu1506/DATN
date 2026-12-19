@@ -33,10 +33,11 @@ import {
   type RecruiterAIInput,
 } from "./ai_context.service";
 
+import { predictMatching } from "./trained_model.service";
 // ======================================
 // 1. CONSTANTS
 // ======================================
-
+// Primary AI Model
 const AI_DISCLAIMER =
   "Kết quả AI chỉ mang tính tham khảo, " +
   "không thay thế đánh giá của con người " +
@@ -662,3 +663,5 @@ export const getMatchingDetail = async (
     data: formatMatching(record),
   };
 };
+
+export { predictMatching };
