@@ -4,10 +4,13 @@ import { getTrainedModelConfig } from "../../config/ai.config";
 
 import { matchingResultSchema } from "../../validators/ai_result.validator";
 
-// Cấu trúc kết quả từ Qwen 2.5 LoRA v4
+// Cấu trúc kết quả từ Recruitment AI
 const trainedModelSchema = z.object({
   success: z.literal(true),
-  model_version: z.literal("v4"),
+
+  model_version: z.literal("Recruitment AI"),
+
+  adapter_sha256: z.string().regex(/^[a-f0-9]{64}$/),
 
   data: z.object({
     match_score: z.number().finite().min(0).max(100),
@@ -30,7 +33,7 @@ export const predictMatching = async (
 ) => {
   const config = getTrainedModelConfig();
 
-  // Mô hình chưa được triển khai
+  // Kiểm tra cấu hình dịch vụ Recruitment AI
   if (
     !config.enabled ||
     !config.baseUrl ||
@@ -53,7 +56,7 @@ export const predictMatching = async (
       return null;
     }
 
-    // Thực hiện inference
+    // Gửi JD và CV đến Recruitment AI Service
     const response = await fetch(
       `${config.baseUrl}/api/v1/matching`,
       {
@@ -77,20 +80,30 @@ export const predictMatching = async (
     );
 
     if (!response.ok) {
+      console.warn(
+        "[Recruitment AI] HTTP error:",
+        response.status
+      );
+
       return null;
     }
 
     const raw = await response.json();
 
+    // Xác thực cấu trúc kết quả từ mô hình
     const parsed = trainedModelSchema.safeParse(raw);
 
     if (!parsed.success) {
+      console.warn(
+        "[Recruitment AI] Invalid model response"
+      );
+
       return null;
     }
 
     const prediction = parsed.data.data;
 
-    // Chuẩn hóa kết quả mô hình cho hệ thống Salio
+    // Chuẩn hóa kết quả cho cấu trúc dữ liệu hiện tại
     const result = matchingResultSchema.safeParse({
       score: prediction.match_score,
 
@@ -98,7 +111,8 @@ export const predictMatching = async (
         prediction.direct_matches.slice(0, 20),
 
       experienceAnalysis:
-        prediction.experience_gap,
+        prediction.experience_gap.trim() ||
+        "Mô hình không nêu chênh lệch kinh nghiệm.",
 
       strengths: [
         ...new Set([
@@ -115,18 +129,26 @@ export const predictMatching = async (
     });
 
     if (!result.success) {
+      console.warn(
+        "[Recruitment AI] Result validation failed"
+      );
+
       return null;
     }
 
-    console.log("[AI Matching] Qwen LoRA inference completed");
+    console.log(
+      "[AI Matching] Recruitment AI inference completed"
+    );
 
     return {
       data: result.data,
-      model: `qwen-lora:${config.modelRepo}`,
+
+      model: `recruitment-ai:${parsed.data.adapter_sha256}`,
     };
+
   } catch {
     console.warn(
-      "[AI Matching] Trained model unavailable. Using fallback."
+      "[AI Matching] Recruitment AI unavailable"
     );
 
     return null;

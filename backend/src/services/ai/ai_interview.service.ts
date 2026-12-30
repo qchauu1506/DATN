@@ -39,7 +39,7 @@ import {
   type CandidateAIInput,
   type RecruiterAIInput,
 } from "./ai_context.service";
-
+import { getTrainedModelConfig } from "../../config/ai.config";
 // ======================================
 // 1. TYPES AND CONSTANTS
 // ======================================
@@ -1514,3 +1514,4 @@ export const getAIInterviewDetail =
       data: formatInterview(record),
     };
   };
+export { getTrainedModelConfig };

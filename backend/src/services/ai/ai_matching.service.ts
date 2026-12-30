@@ -34,6 +34,7 @@ import {
 } from "./ai_context.service";
 
 import { predictMatching } from "./trained_model.service";
+import { getTrainedModelConfig } from "../../config/ai.config";
 // ======================================
 // 1. CONSTANTS
 // ======================================
@@ -231,21 +232,44 @@ const analyzeAndSave = async (
     return cached;
   }
 
-  const response =
-    await generateGeminiJSON(
-      MATCHING_PROMPT,
-      {
-        role: context.role,
-        jd: context.jdText,
-        cv: context.cvText,
-      },
-      matchingResultSchema,
-      {
-        temperature: 0,
-        seed: 42,
-        maxOutputTokens: 8192,
-      }
+ const response = await (async () => {
+
+  const config = getTrainedModelConfig();
+
+  // Chế độ sử dụng mô hình tự huấn luyện
+  if (config.enabled) {
+
+    const prediction = await predictMatching(
+      context.jdText,
+      context.cvText!
     );
+
+    if (!prediction) {
+      throw new AIError(
+        503,
+        "Recruitment AI chưa sẵn sàng hoặc kết quả không hợp lệ"
+      );
+    }
+
+    return prediction;
+  }
+
+  return generateGeminiJSON(
+    MATCHING_PROMPT,
+    {
+      role: context.role,
+      jd: context.jdText,
+      cv: context.cvText,
+    },
+    matchingResultSchema,
+    {
+      temperature: 0,
+      seed: 42,
+      maxOutputTokens: 8192,
+    }
+  );
+
+})();
 
   const result = {
     ...response.data,
