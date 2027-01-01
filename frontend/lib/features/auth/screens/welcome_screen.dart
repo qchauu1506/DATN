@@ -25,9 +25,7 @@ class WelcomeScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 1240,
-                  ),
+                  constraints: const BoxConstraints(maxWidth: 1240),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -37,10 +35,7 @@ class WelcomeScreen extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Expanded(
-                              flex: 11,
-                              child: _buildIntro(context),
-                            ),
+                            Expanded(flex: 11, child: _buildIntro(context)),
                             const SizedBox(width: 30),
                             const Expanded(
                               flex: 10,
@@ -72,17 +67,31 @@ class WelcomeScreen extends StatelessWidget {
   Widget _buildHeader() {
     return Row(
       children: [
-        const CareerLogo(),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/images/salio_logo.png',
+              width: 42,
+              height: 42,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'Salio',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                color: AppColors.navy,
+              ),
+            ),
+          ],
+        ),
         const Spacer(),
-        TextButton(
-          onPressed: onLogin,
-          child: const Text('Đăng nhập'),
-        ),
+        TextButton(onPressed: onLogin, child: const Text('Đăng nhập')),
         const SizedBox(width: 8),
-        FilledButton(
-          onPressed: onRegister,
-          child: const Text('Đăng ký ngay'),
-        ),
+        FilledButton(onPressed: onRegister, child: const Text('Đăng ký ngay')),
       ],
     );
   }
@@ -93,10 +102,7 @@ class WelcomeScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: AppColors.lightBlue,
               borderRadius: BorderRadius.circular(50),
@@ -106,7 +112,7 @@ class WelcomeScreen extends StatelessWidget {
               style: TextStyle(
                 color: AppColors.blueDark,
                 fontWeight: FontWeight.w800,
-                fontSize: 11,
+                fontSize: 12,
                 letterSpacing: 1.2,
               ),
             ),
@@ -123,38 +129,59 @@ class WelcomeScreen extends StatelessWidget {
                 TextSpan(text: '\nđúng người, đúng thời điểm.'),
               ],
             ),
-            style: Theme.of(context)
-                .textTheme
-                .headlineLarge
-                ?.copyWith(
-                  height: 1.2,
-                  fontSize: 46,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineLarge?.copyWith(height: 1.2, fontSize: 46),
           ),
           const SizedBox(height: 18),
           const Text(
             'Khám phá việc làm chất lượng, kết nối nhanh với nhà tuyển dụng, '
             'quản lý hồ sơ chuyên nghiệp và theo dõi toàn bộ hành trình nghề nghiệp '
             'trong một nền tảng trực quan, hiện đại và dễ dùng.',
-            style: TextStyle(
-              fontSize: 15,
-              color: AppColors.muted,
-              height: 1.8,
-            ),
+            style: TextStyle(fontSize: 15, color: AppColors.muted, height: 1.8),
           ),
           const SizedBox(height: 28),
           Wrap(
-            spacing: 12,
+            spacing: 14,
             runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton.icon(
                 onPressed: onRegister,
-                icon: const Icon(Icons.rocket_launch_rounded),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                icon: const Icon(Icons.rocket_launch_rounded, size: 21),
                 label: const Text('Bắt đầu với Salio'),
               ),
               OutlinedButton.icon(
                 onPressed: onLogin,
-                icon: const Icon(Icons.login_rounded),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                icon: const Icon(Icons.login_rounded, size: 21),
                 label: const Text('Tôi đã có tài khoản'),
               ),
             ],
@@ -189,10 +216,7 @@ class WelcomeScreen extends StatelessWidget {
   Widget _buildHighlightStrip() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 22,
-        vertical: 20,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
@@ -300,10 +324,7 @@ class _WelcomeHeroImage extends StatelessWidget {
                     Text(
                       'Nền tảng tuyển dụng hướng tới trải nghiệm hiện đại, '
                       'tập trung vào tốc độ, sự rõ ràng và tính chuyên nghiệp.',
-                      style: TextStyle(
-                        color: AppColors.muted,
-                        height: 1.6,
-                      ),
+                      style: TextStyle(color: AppColors.muted, height: 1.6),
                     ),
                   ],
                 ),
@@ -348,10 +369,7 @@ class _FloatingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.95),
         borderRadius: BorderRadius.circular(18),
@@ -376,15 +394,12 @@ class _FloatingCard extends StatelessWidget {
                 style: const TextStyle(
                   color: AppColors.navy,
                   fontWeight: FontWeight.w700,
-                  fontSize: 12,
+                  fontSize: 14,
                 ),
               ),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: AppColors.muted, fontSize: 11),
               ),
             ],
           ),
@@ -428,15 +443,12 @@ class _MiniStat extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.navy,
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11),
                 ),
               ],
             ),
@@ -451,10 +463,7 @@ class _HighlightItem extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _HighlightItem({
-    required this.icon,
-    required this.text,
-  });
+  const _HighlightItem({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +477,7 @@ class _HighlightItem extends StatelessWidget {
           style: const TextStyle(
             color: AppColors.navy,
             fontWeight: FontWeight.w600,
-            fontSize: 13,
+            fontSize: 14,
           ),
         ),
       ],

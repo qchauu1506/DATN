@@ -660,16 +660,28 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
   }
 
   // Route con: navbar của Candidate luôn nằm ngoài Navigator này.
+
   Future<void> _openSavedJobs() async {
     final navigator = _contentNavigator.currentState;
-    if (navigator == null) return;
+
+    if (navigator == null || !mounted) return;
+
+    // Chuyển trạng thái thanh điều hướng sang Cá nhân.
+    setState(() {
+      _tabIndex = 3;
+      _selectedJobId = null;
+      _openCvDirectly = false;
+    });
+
     if (_savedRouteOpen) {
       navigator.popUntil(
         (route) => route.settings.name == 'candidate/saved' || route.isFirst,
       );
       return;
     }
+
     _savedRouteOpen = true;
+
     try {
       await navigator.push(
         MaterialPageRoute<void>(
@@ -691,7 +703,10 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen> {
     } finally {
       _savedRouteOpen = false;
     }
-    if (mounted) await _savedJobs.refresh();
+
+    if (mounted) {
+      await _savedJobs.refresh();
+    }
   }
 
   // ======================================
